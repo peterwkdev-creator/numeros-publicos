@@ -90,6 +90,12 @@ jobs:
       - name: Endereços de município já publicados
         run: npm run conferir-enderecos
 
+      # Texto de molde (frases iguais entre páginas, com número e nome
+      # trocados) numa amostra fixa de 3 municípios e 3 estados: o Google
+      # desindexa página de molde (18/11/2026). Barra a volta do molde.
+      - name: Molde do texto
+        run: npm run medir-molde
+
       # O conferir-xlsx abre a planilha no LibreOffice, que é quem prova que
       # ela abre fora do nosso gerador. O runner não o traz instalado.
       - name: LibreOffice para abrir a planilha

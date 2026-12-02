@@ -36,7 +36,7 @@ export default function SecaoBaixar({ ctx }: { ctx: Contexto }) {
           com uma linha por indicador e período.
         </li>
       </ul>
-      <p>
+      <p id="baixar-formato">
         Os arquivos usam <strong>ponto e vírgula</strong> como separador e{" "}
         <strong>vírgula</strong> como decimal, que é o que o Excel em
         português espera: basta abrir. Um CSV “padrão” internacional abriria

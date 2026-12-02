@@ -37,10 +37,7 @@ export default function SecaoParaOndeVai({ c }: { c: Contexto }) {
             com <strong>{br(maior.percentual, 1)}%</strong> do total
           </>
         )}
-        . Este é um relatório <em>diferente</em> do que traz o gasto com
-        pessoal: o percentual acima responde se a folha cabe no limite, e a
-        tabela abaixo responde no que o dinheiro foi gasto. Um não prevê o
-        outro.
+        .
       </p>
       {atrasado && (
         <p className={estilos.ressalva}>

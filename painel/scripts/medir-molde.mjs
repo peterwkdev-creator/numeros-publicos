@@ -17,14 +17,16 @@
  * ## Como mede
  *
  * Duas amostras fixas, de tamanhos diferentes: 3 municípios e 3 estados. De
- * cada página lê só o `<main>`, sem `<script>`/`<style>`; o texto se parte em
+ * cada página lê só o `<main>`, sem `<script>`/`<style>`/`<noscript>`
+ * (este o navegador com script não mostra); o texto se parte em
  * frases nas bordas de bloco e na pontuação final; frase é o trecho com 4
  * palavras ou mais. Números viram `#`; o nome do lugar (o texto do `<h1>`,
  * sem a sigla da UF) vira `@`. Frase de molde é a que aparece nas 3 páginas
  * da amostra. Reprova se a página com mais molde passar do teto da amostra.
  *
- * Os tetos são a linha de base de 26/11 arredondada para cima: a Fase A os
- * baixa no mesmo commit que tira o texto.
+ * Os tetos são a medida arredondada para cima, e só descem. Linha de base de
+ * 26/11: 83% e 94%; depois da Fase A (01/12: o "Ler mais" do `<Termo>` pelo
+ * script e o texto de método trocado por "Como ler" + /ajuda/): 77% e 93%.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -39,9 +41,9 @@ export const AMOSTRAS = [
   {
     nome: "municípios",
     paginas: ["municipio/sao-paulo-sp", "municipio/descalvado-sp", "municipio/serra-da-saudade-mg"],
-    teto: 83,
+    teto: 77,
   },
-  { nome: "estados", paginas: ["estado/sp", "estado/mg", "estado/rr"], teto: 94 },
+  { nome: "estados", paginas: ["estado/sp", "estado/mg", "estado/rr"], teto: 93 },
 ];
 
 const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -69,7 +71,7 @@ export function frasesDe(html) {
     ? decodificar(h1[1].replace(/<span\b[\s\S]*?<\/span>/gi, "").replace(/<[^>]+>/g, "")).trim()
     : "";
   main = main
-    .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(BLOCO, "\n")
     .replace(/<[^>]+>/g, "");
   const texto = decodificar(main).replace(/[ \t\r\f\v]+/g, " ");

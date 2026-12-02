@@ -28,6 +28,36 @@ export default function SecaoMediana({ ctx }: { ctx: Contexto }) {
         com a média: num estado, poucas cidades grandes puxariam a média
         para longe de quase todas as outras.
       </p>
+      {/* Desde 01/12/2026 (Fase A de `especs/numeros-publicos-valor-proprio.md`)
+          a explicação da posição no estado mora aqui, e a página do
+          município traz só a linha curta com o link. */}
+      <p id="posicao-no-estado">
+        <strong>A posição no estado.</strong> O teto legal responde se o
+        gasto com pessoal está dentro da lei. Não responde se o município é
+        um caso isolado ou se boa parte do estado está no mesmo lugar — e as
+        duas situações pedem leituras opostas do mesmo número. Por isso a
+        página o situa entre os municípios do mesmo estado.
+      </p>
+      <p>
+        Entram na comparação apenas os que <strong>entregaram</strong> o
+        relatório e cujo percentual está entre 0 e 100%. Quem não entregou
+        não tem número — tratá-lo como zero o poria no fim da fila por não
+        ter prestado contas, que é o inverso da verdade. E um percentual
+        acima de 100% é erro de preenchimento: contado, empurraria todos os
+        outros um degrau. Na população e no PIB vale o mesmo: municípios sem
+        o valor na fonte <strong>ficam fora da conta</strong>, não no fim
+        dela — não saber a população de um município não o torna o menor do
+        estado. E a posição <em>situa</em>, não classifica: população e PIB
+        não são mérito, e o site não os apresenta como se fossem.
+      </p>
+      <p>
+        <strong>Mediana dos municípios não é a taxa do estado nem a do
+        país.</strong> No Censo, o esgoto mostra por quê: metade dos
+        municípios do país fica abaixo de um percentual bem menor que a
+        parcela dos domicílios brasileiros ligados à rede, porque as cidades
+        grandes concentram população e rede. Os dois números estão certos;
+        trocá-los de nome não estaria.
+      </p>
       <p>
         <strong>Pontos percentuais</strong> são a diferença entre dois
         percentuais. Passar de 20% para 25% é subir 5 pontos percentuais —

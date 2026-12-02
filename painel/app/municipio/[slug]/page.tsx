@@ -235,10 +235,9 @@ export default async function PaginaMunicipio(
         <section className={estilos.texto} id="como-se-vive">
           <h2>Como se vive em {m.nome}</h2>
           <p>
-            Do <strong><Termo chave="censo">Censo de 2022</Termo></strong>. Cada linha traz{" "}
-            <strong>quantos</strong>, e não só a proporção: é o número absoluto
-            que permite conferir na fonte, e a porcentagem sozinha esconde o
-            tamanho do lugar.
+            Do <strong><Termo chave="censo">Censo de 2022</Termo></strong>. Como
+            ler: cada linha traz <strong>quantos</strong>, e não só a
+            proporção (<a href="/ajuda/#como-se-vive">por quê</a>).
           </p>
           <TabelaCenso
             medidas={medidas}
@@ -255,13 +254,12 @@ export default async function PaginaMunicipio(
                 ? "As medianas ao lado são dos municípios, não a taxa do estado nem a do país."
                 : "A mediana ao lado é dos municípios, não a taxa do país."}
             </strong>{" "}
-            São coisas diferentes, e o esgoto mostra por quê:
-            metade dos municípios do país fica abaixo de{" "}
-            <strong>{br(medianas["esgoto"] ?? 0, 1)}%</strong>, e ainda assim{" "}
+            No esgoto, metade dos municípios do país fica abaixo de{" "}
+            <strong>{br(medianas["esgoto"] ?? 0, 1)}%</strong>, e{" "}
             <strong>{br(taxasPais["esgoto"] ?? 0, 1)}%</strong> dos domicílios
-            brasileiros têm ligação à rede — porque as cidades grandes concentram
-            população e rede. Os dois números estão certos; trocá-los de nome não
-            estaria.{" "}
+            brasileiros têm ligação à rede (
+            <a href="/ajuda/#posicao-no-estado">por que os dois estão certos</a>
+            ).{" "}
             {/* Os dois saem do dado, e não do teclado. A primeira versao
                 escreveu "26,9%" a mao -- medido numa categoria de esgoto que
                 nem era a exibida -- e a tabela ao lado mostrava 32,6%. */}

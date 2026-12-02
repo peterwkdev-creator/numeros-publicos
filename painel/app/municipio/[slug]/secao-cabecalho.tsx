@@ -78,10 +78,8 @@ export default function Cabecalho({ c }: { c: Contexto }) {
             (`lib/abertura.ts`), e a procedência vem depois. */}
         <p className={estilos.chamada}>
           {abertura ? <>{abertura}{" "}</> : null}
-          Código IBGE {m.codigo}. Os números abaixo vêm de fontes oficiais — o
-          IBGE, o Tesouro Nacional, o INEP, os ministérios da Saúde e do
-          Trabalho e a Controladoria-Geral da União —, com a fonte ao lado de
-          cada um.
+          Código IBGE {m.codigo}. Cada número traz ao lado a fonte oficial
+          de onde veio.
         </p>
         {/* A data que o sitemap anuncia para esta página, com a mesma função:
             quem volta vê de cara se há coisa nova, e a página e o buscador

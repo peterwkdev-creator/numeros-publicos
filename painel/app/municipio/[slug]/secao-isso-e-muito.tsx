@@ -17,12 +17,6 @@ export default function SecaoIssoEMuito({ c }: { c: Contexto }) {
     <section className={estilos.texto} id="isso-e-muito">
       <h2>Isso é muito?</h2>
       <p>
-        O teto legal responde <em>se está dentro da lei</em>. Não responde
-        se {m.nome} é um caso isolado ou se boa parte do estado está no
-        mesmo lugar — e as duas situações pedem leituras opostas do mesmo
-        número.
-      </p>
-      <p>
         Entre os <strong>{br(posicao.base)}</strong> municípios{" "}
         {deEstado(m.uf)} que entregaram o relatório com valor
         possível,{" "}
@@ -89,13 +83,13 @@ export default function SecaoIssoEMuito({ c }: { c: Contexto }) {
         </p>
       )}
 
+      {/* Desde 01/12/2026 (Fase A de `especs/numeros-publicos-valor-proprio.md`):
+          o porquê da comparação foi para a /ajuda/; aqui, só o que impede
+          ler errado o número. */}
       <p className={estilos.ressalva}>
-        Entram na comparação apenas os que <strong>entregaram</strong> o
-        relatório e cujo percentual está entre 0 e 100%. Quem não entregou
-        não tem número — tratá-lo como zero o poria no fim da fila por não
-        ter prestado contas, que é o inverso da verdade. E um percentual
-        acima de 100% é erro de preenchimento: contado, empurraria todos os
-        outros um degrau.
+        Como ler: quem não entregou fica fora da conta (não é zero), e acima
+        de 100% é erro de preenchimento.{" "}
+        <Link href="/ajuda/#posicao-no-estado">Por quê?</Link>
       </p>
     </section>
   );

@@ -34,7 +34,7 @@ export default function SecaoIdeb({ ctx }: { ctx: Contexto }) {
         ponto de distância. Um número não é &ldquo;pior&rdquo; que o outro;
         eles medem coisas diferentes.
       </p>
-      <p>
+      <p id="ideb-sem-meta">
         <strong>2005 e {ideb.edicoes[ideb.edicoes.length - 1]} não têm
         meta</strong>, e travessão ali é ausência de alvo, não alvo não
         atingido. 2005 é a linha de base do índice; e o primeiro ciclo do
@@ -85,6 +85,15 @@ export default function SecaoIdeb({ ctx }: { ctx: Contexto }) {
         Isso <strong>não é lacuna da coleta</strong>, e a página do município
         e a do estado dizem isso onde acontece — ver{" "}
         <a href="#faltando">meu município não aparece</a>.
+      </p>
+      <p>
+        Na página do município, o gasto com educação e o IDEB estão lado a
+        lado porque <strong>nenhuma das duas fontes os publica
+        juntos</strong> — não porque um explique o outro. Quanto um município
+        gasta e o que os seus alunos aprendem dependem de muita coisa que não
+        está na página. E a diferença entre as medianas dos anos iniciais e
+        dos finais é do instrumento, não um veredito sobre os alunos mais
+        velhos.
       </p>
     </section>
   );

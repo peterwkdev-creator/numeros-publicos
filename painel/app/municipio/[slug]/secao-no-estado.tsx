@@ -60,10 +60,9 @@ export default function SecaoNoEstado({ c }: { c: Contexto }) {
         </p>
       )}
       <p className={estilos.ressalva}>
-        Municípios sem o valor na fonte <strong>ficam fora da conta</strong>,
-        não no fim dela: não saber a população de um município não o torna o
-        menor do estado. E isto <em>situa</em>, não classifica — população e
-        PIB não são mérito, e o site não os apresenta como se fossem.
+        Como ler: a posição <em>situa</em>, não classifica; quem não tem o
+        valor na fonte fica fora da conta, não no fim.{" "}
+        <Link href="/ajuda/#posicao-no-estado">Por quê?</Link>
       </p>
     </section>
   );

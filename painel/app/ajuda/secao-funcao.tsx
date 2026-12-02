@@ -31,6 +31,24 @@ export default function SecaoFuncao({ ctx }: { ctx: Contexto }) {
           não são o gasto daqueles dois meses.
         </p>
       )}
+      {/* Desde 01/12/2026 (Fase A de `especs/numeros-publicos-valor-proprio.md`):
+          o que a página do município explicava em toda página mora aqui. */}
+      <p>
+        É um relatório <em>diferente</em> do que traz o gasto com pessoal: o
+        percentual de pessoal responde se a folha cabe no limite, e a
+        despesa por função responde no que o dinheiro foi gasto. Um não prevê
+        o outro. A soma das funções que o município declarou fecha com o
+        total que ele mesmo declarou.
+      </p>
+      <p id="receita">
+        <strong>De onde vem o dinheiro</strong> sai do mesmo relatório: a{" "}
+        <strong>receita corrente</strong> realizada até o bimestre — o que de
+        fato entrou no caixa, não o que foi orçado. Não inclui receita de
+        capital (empréstimos e venda de bens), que é dinheiro de natureza
+        diferente e não custeia o dia a dia. As origens listadas somam o
+        total que o próprio município declarou; os itens de dentro dessas
+        origens já estão contados nelas e não se somam por fora.
+      </p>
     </section>
   );
 }

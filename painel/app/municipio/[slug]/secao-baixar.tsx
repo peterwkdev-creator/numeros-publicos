@@ -11,9 +11,8 @@ export default function SecaoBaixar({ c }: { c: Contexto }) {
     <section className={estilos.texto} id="baixar">
       <h2>Baixar estes dados</h2>
       <p>
-        Todo número desta página pode ser baixado e conferido. Um painel de
-        dado público que só deixa <em>olhar</em> está pela metade — número que
-        ninguém consegue baixar é número que ninguém consegue contestar.
+        Todo número desta página pode ser baixado e conferido (
+        <a href="/ajuda/#baixar">como abrir</a>).
       </p>
       <ul className={estilos.downloads}>
         <li>
@@ -39,10 +38,9 @@ export default function SecaoBaixar({ c }: { c: Contexto }) {
         </li>
       </ul>
       <p className={estilos.ressalva}>
-        Separador <strong>ponto e vírgula</strong> e decimal com{" "}
-        <strong>vírgula</strong>, como o Excel em português espera. Municípios
-        que não entregaram o relatório aparecem como{" "}
-        <code>nao</code> na coluna de publicação — nunca como zero.
+        Como ler: abre direto no Excel em português; <code>nao</code> é
+        relatório não entregue, não zero (
+        <a href="/ajuda/#baixar-formato">formato</a>).
       </p>
     </section>
   );

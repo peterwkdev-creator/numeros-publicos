@@ -89,13 +89,11 @@ export default function SecaoDeOndeVem({ c }: { c: Contexto }) {
           </>
         )}
         <p className={estilos.ressalva}>
-          Receita <strong>corrente</strong> realizada até o bimestre — o que
-          de fato entrou no caixa, não o que foi orçado. Não inclui receita de
-          capital (empréstimos e venda de bens), que é dinheiro de natureza
-          diferente e não custeia o dia a dia. As origens listadas somam o
-          total que o próprio município declarou; os itens de{" "}
-          <em>dentro dessas origens</em> já estão contados nelas e não se
-          somam por fora. Fonte: {fiscal.receita?.fonte}.
+          Como ler: receita <strong>corrente</strong> realizada até o
+          bimestre, sem a de capital; os itens de{" "}
+          <em>dentro dessas origens</em> já estão nelas e não se somam por
+          fora (<a href="/ajuda/#receita">por quê</a>). Fonte:{" "}
+          {fiscal.receita?.fonte}.
         </p>
         </>
       ) : (

@@ -6,7 +6,8 @@
  *
  * Até aqui a frase ia escrita dentro de cada página: ~37 caixas na página de
  * município, 20% do texto, iguais nas 5.571 (medido em 05/11/2026). Agora o
- * HTML leva o termo, o "Ler mais na Ajuda" e o "Fechar"; a frase vem de
+ * HTML leva o termo e o "Fechar" (o "Ler mais na Ajuda" o script põe: abaixo);
+ * a frase vem de
  * `/dados/glossario.json` (gerado de `lib/glossario.ts`, a mesma fonte do
  * glossário A–Z da `/ajuda/`, que segue inteiro no HTML).
  *
@@ -23,19 +24,34 @@
  * | `beforetoggle` da caixa | qualquer outro jeito de abrir |
  *
  * Se o arquivo chega depois de a caixa abrir, ela se preenche na chegada.
- * Sem script, ou se o pedido falhar, a caixa abre com o "Ler mais na Ajuda",
- * que leva à mesma frase.
+ * O "Ler mais na Ajuda" entra na mesma hora, mesmo se o pedido falhar: no
+ * HTML eram 36 frases iguais por página de município (01/12/2026). Sem
+ * script, um `<noscript>` mostra o link, que leva à mesma frase.
  */
 
 const ATRIBUTO = "data-termo";
 const TEXTO = "data-termo-texto";
+const MAIS = "data-termo-mais";
 
 if (document.querySelector(`[${ATRIBUTO}]`)) iniciar();
 
 function iniciar() {
   let frases = null;
 
+  // O "Ler mais na Ajuda" entra junto (01/12/2026), e sem esperar o arquivo:
+  // o marcador vira link com a mesma classe e o endereço que traz.
+  const porLink = (alvo) => {
+    const marca = alvo?.closest("[popover]")?.querySelector(`[${MAIS}]`);
+    if (!marca) return;
+    const link = document.createElement("a");
+    link.className = marca.className;
+    link.href = marca.getAttribute(MAIS);
+    link.textContent = "Ler mais na Ajuda →";
+    marca.replaceWith(link);
+  };
+
   const preencher = (alvo) => {
+    porLink(alvo);
     if (!frases || !alvo || alvo.textContent) return;
     const frase = frases[alvo.getAttribute(TEXTO)];
     if (typeof frase === "string") alvo.textContent = frase;

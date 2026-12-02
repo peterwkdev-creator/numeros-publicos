@@ -167,10 +167,8 @@ export default function SecaoPessoal({ c }: { c: Contexto }) {
         </p>
       )}
       <p className={estilos.ressalva}>
-        O percentual <strong>não é recalculado aqui</strong>: ele vem
-        calculado e declarado pelo próprio município. Este painel não
-        interpreta, não acusa e não declara ninguém em descumprimento —
-        mostra o número publicado ao lado do teto legal.{" "}
+        Como ler: o percentual é o que o próprio município declarou, sem
+        recálculo nem juízo deste painel.{" "}
         <Link href="/ajuda/#pessoal">O que é RCL ajustada?</Link>
       </p>
     </section>

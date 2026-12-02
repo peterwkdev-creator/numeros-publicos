@@ -29,7 +29,9 @@ export default function SecaoTravessao({ ctx }: { ctx: Contexto }) {
       <p>
         Escrever “0” ali seria inventar um número, e é assim que um painel
         passa a mentir sem que ninguém perceba. O travessão é a recusa a
-        fazer isso.
+        fazer isso. Na série do gasto com pessoal vale o mesmo: quadrimestre
+        sem linha é quadrimestre em que o município não entregou o
+        relatório — não zero, e não estabilidade.
       </p>
       <p>
         <strong>Mas nem todo travessão quer dizer a mesma coisa</strong>, e o

@@ -87,11 +87,8 @@ export default function SecaoOQueMudou({ c }: { c: Contexto }) {
             <h2>A composição ao longo dos anos, em % do gasto</h2>
           )}
           <p>
-            Cada barra soma <strong>100%</strong>: o que muda é a
-            proporção, não o tamanho, e <strong>proporção não infla</strong>
-            {" "}(reais de {serieFuncoes[0]!.exercicio} e de{" "}
-            {serieFuncoes[serieFuncoes.length - 1]!.exercicio} não são a
-            mesma coisa).
+            Como ler: cada barra soma <strong>100%</strong>, e proporção não
+            infla (<Link href="/ajuda/#composicao">por quê</Link>).
           </p>
           <SerieFuncoes pontos={serieFuncoes} />
           <FonteGrafico

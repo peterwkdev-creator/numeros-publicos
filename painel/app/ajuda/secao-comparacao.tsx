@@ -33,6 +33,12 @@ export default function SecaoComparacao({ ctx }: { ctx: Contexto }) {
         ficou praticamente igual — descrever movimento de meio ponto como
         tendência seria vender ruído como descoberta.
       </p>
+      <p id="composicao">
+        Na composição ao longo dos anos, <strong>cada barra soma 100%</strong>:
+        o que muda é a proporção, não o tamanho, e proporção não infla —
+        reais de anos diferentes não são a mesma coisa, e por isso o gráfico
+        compara fatias, não valores.
+      </p>
     </section>
   );
 }

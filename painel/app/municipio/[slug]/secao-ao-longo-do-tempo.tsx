@@ -119,9 +119,8 @@ export default function SecaoAoLongoDoTempo({ c }: { c: Contexto }) {
         </table>
       </div>
       <p className={estilos.ressalva}>
-        Quadrimestre sem linha é quadrimestre em que o município{" "}
-        <strong>não entregou</strong> o relatório — não zero, e não
-        estabilidade.{" "}
+        Como ler: quadrimestre sem linha é relatório{" "}
+        <strong>não entregue</strong>, não zero.{" "}
         {semestral && (
           <>
             Nos anos em que {m.nome} entregou o{" "}

@@ -34,7 +34,9 @@ import estilos from "./termo.module.css";
  * `app/layout.tsx`) põe a frase, vinda de `/dados/glossario.json`, quando a
  * pessoa foca, aponta ou abre o termo. Embutida, a frase era 20% do texto da
  * página de município, igual nas 5.571 (medido em 05/11/2026, depois da queda
- * do Google em 02/10). Sem script, a caixa abre só com o "Ler mais na Ajuda".
+ * do Google em 02/10). O "Ler mais na Ajuda" também vem pelo script, na
+ * mesma hora (01/12/2026: eram 36 frases iguais por página); sem script, um
+ * `<noscript>` o mostra, e a caixa abre só com ele.
  *
  * ## Onde pode ir
  *
@@ -75,9 +77,15 @@ export default function Termo({
             `public/glossario.js`, quando a pessoa chega ao termo. */}
         <span id={`${id}-texto`} data-termo-texto={chave} />
         <span className={estilos.rodapeDica}>
-          <a className={estilos.mais} href={`/ajuda/#${ancoraDe(chave)}`}>
-            Ler mais na Ajuda →
-          </a>
+          {/* O "Ler mais" também vem pelo script, ao chegar ao termo (01/12):
+              no HTML, eram 36 frases iguais na página de município, 14% do
+              texto de molde. Sem script, o `<noscript>` o mostra como antes. */}
+          <noscript>
+            <a className={estilos.mais} href={`/ajuda/#${ancoraDe(chave)}`}>
+              Ler mais na Ajuda →
+            </a>
+          </noscript>
+          <span className={estilos.mais} data-termo-mais={`/ajuda/#${ancoraDe(chave)}`} />
           <button
             type="button"
             className={estilos.fechar}

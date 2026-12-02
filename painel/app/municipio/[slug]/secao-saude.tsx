@@ -47,9 +47,9 @@ export default function SecaoSaude({ c }: { c: Contexto }) {
             vale desde 2004.
           </>
         )}{" "}
-        A Emenda Constitucional 29, de 2000, começou exigindo 7% e escalonou
-        até os 15% de hoje, então os primeiros anos da série{" "}
-        <strong>não se comparam a essa régua</strong>.
+        Os primeiros anos da série{" "}
+        <strong>não se comparam a essa régua</strong> (
+        <a href="/ajuda/#saude">por quê</a>).
         {/* O terceiro número, e o que dá sentido aos outros dois: 25,14%
             sozinho não diz se é muito ou pouco. É o que a pesquisa da
             fonte apontou como o valor dela -- comparação, não denúncia.

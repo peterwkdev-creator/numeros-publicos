@@ -128,16 +128,12 @@ export default function SecaoEmendas({ c }: { c: Contexto }) {
         </>
       )}
       <p className={estilos.ressalva}>
-        Conta o que a União <strong>pagou</strong> à prefeitura e aos
-        fundos municipais (como o de saúde) por{" "}
-        <Termo chave="emenda-parlamentar">emendas parlamentares</Termo> ao
-        orçamento federal, pelo mês do pagamento, e não o que foi
-        empenhado. Não entram os pagamentos a outros favorecidos no
-        município, como o governo do estado, entidades e empresas.{" "}
-        <strong>Até 2024, parte do dinheiro de emendas era paga ao Banco do
-        Brasil, sem o município de destino</strong>; por isso a série desde
-        2015, no download desta página, mostra só o que foi pago
-        diretamente à prefeitura e não se compara com {emendasM.cheio.ano}.
+        Como ler: conta o que a União <strong>pagou</strong> à prefeitura e
+        aos fundos municipais por{" "}
+        <Termo chave="emenda-parlamentar">emendas parlamentares</Termo>,
+        pelo mês do pagamento; a série desde 2015, no download, não se
+        compara com {emendasM.cheio.ano} (
+        <a href="/ajuda/#emendas">o que fica de fora e por quê</a>).{" "}
         Fonte: {emendas.fonte}, arquivo de {dataCurta(emendas.dataArquivo)}.
       </p>
       <BlocoPix c={c} />

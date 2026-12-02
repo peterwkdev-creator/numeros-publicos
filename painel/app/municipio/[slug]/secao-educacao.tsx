@@ -206,9 +206,8 @@ export default function SecaoEducacao({ c }: { c: Contexto }) {
           </div>
 
           <p className={estilos.ressalva}>
-            As duas etapas <strong>não se comparam entre si</strong> — têm
-            provas e escalas próprias, e por isso aparecem em gráficos
-            separados.
+            Como ler: as duas etapas <strong>não se comparam entre
+            si</strong> (<Link href="/ajuda/#ideb">por quê</Link>).
             {medianaIniciais && medianaFinais && (
               <>
                 {" "}Entre os municípios cobertos, a mediana de{" "}
@@ -226,20 +225,15 @@ export default function SecaoEducacao({ c }: { c: Contexto }) {
 
       {ideb.edicoesSemMeta.length > 0 && (
         <p className={estilos.ressalva}>
-          <strong>Sem meta</strong> em {new Intl.ListFormat("pt-BR").format(ideb.edicoesSemMeta.map(String))}{" "}
-          porque o INEP não publicou uma: 2005 é a linha de base, e o
-          primeiro ciclo do IDEB encerrou em 2021, com as novas metas ainda
-          em definição (Portaria MEC 26/2024). Travessão aqui é ausência de
-          alvo, não alvo não atingido.
+          <strong>Sem meta</strong> em {new Intl.ListFormat("pt-BR").format(ideb.edicoesSemMeta.map(String))}:{" "}
+          o travessão é ausência de alvo, não alvo não atingido (
+          <Link href="/ajuda/#ideb-sem-meta">por quê</Link>).
         </p>
       )}
 
       <p className={estilos.ressalva}>
-        Gasto e nota estão lado a lado porque{" "}
-        <strong>nenhuma das duas fontes os publica juntos</strong> — não
-        porque um explique o outro. Quanto um município gasta e o que os
-        seus alunos aprendem dependem de muita coisa que não está nesta
-        página.{" "}
+        Como ler: gasto e nota lado a lado não querem dizer que um explique
+        o outro.{" "}
         <Link href="/ajuda/#ideb">O que é o IDEB?</Link>
       </p>
     </section>

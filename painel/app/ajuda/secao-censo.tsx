@@ -43,6 +43,13 @@ export default function SecaoCenso({ ctx }: { ctx: Contexto }) {
         e o Caged, quem trabalha numa empresa dele. Numa cidade vizinha de um
         polo, muita gente trabalha fora.
       </p>
+      <p id="como-se-vive">
+        Na seção “Como se vive”, cada linha traz <strong>quantos</strong>, e
+        não só a proporção: é o número absoluto que permite conferir na
+        fonte, e a porcentagem sozinha esconde o tamanho do lugar. As
+        medianas ao lado são dos municípios, não a taxa do estado nem a do
+        país (ver <a href="#posicao-no-estado">a posição no estado</a>).
+      </p>
     </section>
   );
 }

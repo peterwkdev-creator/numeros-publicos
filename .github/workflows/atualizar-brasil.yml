@@ -163,13 +163,19 @@ jobs:
       - name: Pedir a publicação e esperar o resultado
         run: |
           desde=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          gh workflow run publicar-cloudflare.yml --ref main
-          id=
+          saida=$(gh workflow run publicar-cloudflare.yml --ref main 2>&1)
+          echo "$saida"
+          # O gh imprime a URL do run pedido: o id sai dela. Sem a URL, a
+          # lista, filtrada pela data no jq e não pelo --created, que vai pelo
+          # índice de busca e atrasou mais de 5 min em 02/12/2026 (run
+          # 46930260813: a publicação saiu verde e o pedido ficou vermelho).
+          id=$(printf '%s\n' "$saida" | grep -o 'actions/runs/[0-9]*' | head -1 | cut -d/ -f3)
           for _ in $(seq 1 30); do
-            id=$(gh run list --workflow publicar-cloudflare.yml --event workflow_dispatch \
-                 --created ">=$desde" -L 1 --json databaseId -q '.[0].databaseId')
             [ -n "$id" ] && break
             sleep 10
+            id=$(gh run list --workflow publicar-cloudflare.yml --event workflow_dispatch \
+                 -L 5 --json databaseId,createdAt \
+                 -q "[.[] | select(.createdAt >= \"$desde\")] | last | .databaseId // empty")
           done
           if [ -z "$id" ]; then
             echo "::error::a publicação pedida não apareceu em 5 min"

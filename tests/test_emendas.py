@@ -206,7 +206,10 @@ class TestApelidos(unittest.TestCase):
         snap = json.loads((SITE / "painel/dados/snapshot.json")
                           .read_text(encoding="utf-8"))
         apelidos = carregar_apelidos(municipios_do_snapshot(snap))
-        self.assertEqual(len(apelidos), 25)
+        self.assertEqual(len(apelidos), 26)
+        # Renomeado pelo IBGE em nov/2026; a CGU segue com o nome antigo.
+        self.assertEqual(apelidos[emendas.chave("MA", "Governador Edison Lobão")],
+                         2104552)
 
 
 class TestIngerir(unittest.TestCase):

@@ -28,6 +28,8 @@ import SecaoNoPais from "./secao-no-pais";
 import SecaoComoSeVive from "./secao-como-se-vive";
 import SecaoEmprego from "./secao-emprego";
 import SecaoEmendas from "./secao-emendas";
+import SecaoDeputados from "./secao-deputados";
+import { lerCargos } from "../../../lib/eleicoes-cargos";
 import SecaoGovernoEstadual from "./secao-governo-estadual";
 import SecaoDivida from "./secao-divida";
 import { dividaDe, serieIpca } from "../../../lib/divida";
@@ -60,15 +62,17 @@ import SecaoOutrosEstados from "./secao-outros-estados";
  */
 
 async function carregar() {
-  const [snapshot, fiscal, estadosFiscal, ideb, idebFinais, caged, emendas, inss, divida, brasil, governadores] = await Promise.all([
+  const [snapshot, fiscal, estadosFiscal, ideb, idebFinais, caged, emendas, inss, divida, brasil, governadores, cargos] = await Promise.all([
     lerSnapshot(), lerFiscal(), lerEstadosFiscal(), lerIdeb("anos_iniciais"), lerIdeb("anos_finais"),
-    lerCaged(), lerEmendas(), lerInss(), lerDivida(), lerBrasil(), lerGovernadores(),
+    lerCaged(), lerEmendas(), lerInss(), lerDivida(), lerBrasil(), lerGovernadores(), lerCargos(),
   ]);
   return {
     snapshot, fiscal, estadosFiscal, ideb, idebFinais, caged, emendas, inss,
     // A dívida do governo estadual e o IPCA que a corrige: só a seção `#divida`
     // os lê, por props, e o `contexto.ts` não muda.
     divida, ipca: serieIpca(brasil.auxiliares), governadores,
+    // Os deputados eleitos em 2026 (12/12/2026): só `#deputados` os lê, por props.
+    cargos,
     expandidos: expandir(snapshot),
   };
 }
@@ -144,6 +148,7 @@ export default async function PaginaEstado(
   if (!r) notFound();
   const c: Contexto = { ...montarContexto(dados, r), estilos };
   const dividaUf = dividaDe(dados.divida, r.uf.sigla);
+  const temDeputados = !!(dados.cargos?.depFederal[uf.toLowerCase()] || dados.cargos?.depEstadual[uf.toLowerCase()]);
   const { medidasCenso, cagedUf, emendasUf, governo, inssUf, semRede, semRedeFinais, meu, posTaxa } = c;
 
   return (
@@ -160,6 +165,7 @@ export default async function PaginaEstado(
           { id: "como-se-vive", titulo: "Como se vive" },
         !!cagedUf && { id: "emprego", titulo: "Emprego com carteira" },
         emendasUf.comPagamento > 0 && { id: "emendas", titulo: "Emendas parlamentares" },
+        temDeputados && { id: "deputados", titulo: "Deputados eleitos" },
         inssUf.length > 0 && { id: "inss", titulo: "Pedidos ao INSS" },
         !!governo && {
           id: "governo-estadual",
@@ -182,6 +188,8 @@ export default async function PaginaEstado(
       <SecaoEmprego c={c} />
       <VoltaSumario />
       <SecaoEmendas c={c} />
+      <VoltaSumario />
+      <SecaoDeputados c={c} cargos={dados.cargos} />
       <VoltaSumario />
       <SecaoInss c={c} />
       <VoltaSumario />

@@ -231,7 +231,8 @@ function deputados(dep: Record<string, Bancada>, chave: "depf" | "depe"): CargoM
         p: Math.round((p.eleitos / maior) * 1000) / 10, c: corDoPartido(p.partido),
       })),
       n: maisVotados.length ? `Mais votados: ${maisVotados.map((x) => `${x.nome} (${x.partido}), ${plural(x.votos, "voto", "votos")}`).join("; ")}.` : undefined,
-      h: `${DADOS}#${chave}-${u}`,
+      // 12/12/2026: os deputados de cada UF estão na página do estado.
+      h: `/estado/${u}/#${chave === "depf" ? "deputado-federal" : "deputado-estadual"}`,
       t: "Ver as cadeiras e os eleitos",
     };
   }

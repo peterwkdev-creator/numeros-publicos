@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 
 import MapaUf from "../../componentes/mapa-uf";
 import paleta from "../../componentes/partidos.module.css";
@@ -9,8 +10,8 @@ import {
   type Candidato, type Resultado, type Turno,
 } from "../../../lib/eleicoes";
 import {
-  cadeirasPorPartido, comCadeira, eleitosDoSenado, lerCargos, nomeEstadual,
-  senadoresPorPartido, vagasTotais, type Bancada, type Cargos2026, type Senado,
+  cadeirasPorPartido, eleitosDoSenado, lerCargos,
+  senadoresPorPartido, vagasTotais, type Cargos2026, type Senado,
 } from "../../../lib/eleicoes-cargos";
 import { DADOS } from "../../../lib/eleicoes-macro";
 import {
@@ -319,38 +320,6 @@ function SenadoUf({ uf, s }: { uf: string; s: Senado }) {
   );
 }
 
-/** Deputados de um estado: cadeiras por partido e os eleitos, ao abrir. */
-function BancadaUf({ uf, b, prefixo, cargo }: { uf: string; b: Bancada; prefixo: string; cargo: string }) {
-  const lista = comCadeira(b);
-  const eleitos = [...b.eleitos].sort((x, y) => y.votos - x.votos);
-  return (
-    <details className={estilos.gov} id={`${prefixo}-${uf}`}>
-      <summary>
-        <strong>{UF_NOME[uf]}</strong>: {br(b.vagas)} {b.vagas === 1 ? "cadeira" : "cadeiras"};{" "}
-        {lista.slice(0, 3).map((p) => `${p.partido} ${br(p.eleitos)}`).join(", ")}
-      </summary>
-      <ContagemPartidos votos coluna="Cadeiras" total={b.vagas}
-        linhas={lista.map((p) => ({ partido: p.partido, n: p.eleitos, votos: p.votos }))}
-        legenda={`${cargo}, ${UF_NOME[uf]}: cadeiras e votos por partido`} />
-      {eleitos.length > 0 && (
-        <>
-          <h3 className={estilos.subtitulo}>Eleitos, do mais para o menos votado</h3>
-          <ol className={estilos.eleitos}>
-            {eleitos.map((x, i) => (
-              // Um nó de texto só: 1.572 eleitos, sem os separadores do React.
-              <li key={i}>{`${x.nome} (${x.partido}), ${br(x.votos)} votos`}</li>
-            ))}
-          </ol>
-        </>
-      )}
-      <p className={estilos.ressalva}>
-        {br(b.validos)} votos válidos. Arquivo do TSE gerado em {geradoCurto(b.gerado)}
-        {b.final ? "" : " (ainda não final)"}.
-      </p>
-    </details>
-  );
-}
-
 /** Senador e deputados (26/10/2026): o Brasil por partido e cada estado. */
 function OutrosCargos({ c }: { c: Cargos2026 }) {
   const ufs = (r: Record<string, unknown>) => ufsEmOrdem(Object.keys(r).filter((u) => u !== "zz"));
@@ -375,15 +344,22 @@ function OutrosCargos({ c }: { c: Cargos2026 }) {
           <h2 id={id} className={estilos.secao}>{titulo}</h2>
           <p className={estilos.texto}>
             Cadeiras por partido{prefixo === "depe" ? " nas assembleias legislativas e na Câmara Legislativa do Distrito Federal" : " na Câmara dos Deputados"},
-            somados os estados, com os votos de cada partido também somados; e
-            cada estado, com os eleitos, ao abrir.
+            somados os estados, com os votos de cada partido também somados.
+            Os partidos e os eleitos de cada estado estão na página do estado.
           </p>
           <ContagemPartidos votos linhas={cadeirasPorPartido(dep)} coluna="Cadeiras" total={vagasTotais(dep)}
             legenda={`${titulo}: cadeiras e votos por partido, somados os 27 estados`} />
-          {ufs(dep).map((u) => (
-            <BancadaUf key={u} uf={u} b={dep[u]!} prefixo={prefixo}
-              cargo={prefixo === "depf" ? "Deputado federal" : nomeEstadual(u, dep[u])} />
-          ))}
+          {/* 12/12/2026: as 54 tabelas por estado (42% do HTML) foram para
+              `/estado/<uf>/#deputados`; aqui fica o link de cada uma. */}
+          <p className={estilos.texto}>
+            Cada estado:{" "}
+            {ufs(dep).map((u, i) => (
+              <Fragment key={u}>
+                {i > 0 && ", "}
+                <a href={`/estado/${u}/#${id}`} id={`${prefixo}-${u}`}>{UF_NOME[u]}</a>
+              </Fragment>
+            ))}.
+          </p>
         </section>
       ))}
     </>

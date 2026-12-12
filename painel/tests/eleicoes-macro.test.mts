@@ -28,6 +28,7 @@ const cargos = fs.existsSync(arquivoCargos) ? (JSON.parse(fs.readFileSync(arquiv
 const css = texto("../app/componentes/partidos.module.css");
 const globais = texto("../app/globals.css");
 const dadosPage = texto("../app/eleicoes-2026/dados/page.tsx");
+const deputadosEstado = texto("../app/estado/[uf]/secao-deputados.tsx");
 const macroPage = texto("../app/eleicoes-2026/page.tsx");
 const macroJs = texto("../public/eleicoes-macro.js");
 
@@ -97,6 +98,13 @@ test("macro: cada cargo cobre as 27 UFs, com cor pintável, dica e link", () => 
       assert.ok(CORES_MAPA.has(x.c), `${m.chave}/${u}: cor ${x.c}`);
       // A dica é o nome do estado e pelo menos uma linha de dado, nenhuma vazia.
       assert.ok(x.d.length > 1 && x.d.every((t) => t.length > 0) && x.s.length > 0, `${m.chave}/${u}: dica e subtítulo`);
+      // Deputados (12/12/2026): o link vai à seção da página do estado.
+      const estado = /^\/estado\/([a-z]{2})\/#(deputado-federal|deputado-estadual)$/.exec(x.h);
+      if (m.chave === "depf" || m.chave === "depe") {
+        assert.ok(estado && estado[1] === u, `${m.chave}/${u}: link ${x.h}`);
+        assert.ok(deputadosEstado.includes(`id="${estado![2]}"`), `${m.chave}: a página do estado gera id="${estado![2]}"`);
+        continue;
+      }
       // O link do cartão aponta para um id que a página de dados gera.
       const ancora = /^\/eleicoes-2026\/dados\/#([a-z0-9]+)-([a-z]{2})$/.exec(x.h);
       assert.ok(ancora && ancora[2] === u, `${m.chave}/${u}: link ${x.h}`);

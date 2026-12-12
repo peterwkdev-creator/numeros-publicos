@@ -34,7 +34,9 @@ function iniciar() {
   const estados = [...mapa.querySelectorAll("path[data-uf]")];
   const nomeDe = (uf) => escolha.querySelector(`option[value="${uf}"]`)?.textContent ?? uf.toUpperCase();
   // A âncora de cada cargo em /dados/, se o arquivo da dica não chegar.
-  const ANCORA = { p2: "uf", p1: "pres1", gov: "gov", sen: "sen", depf: "depf", depe: "depe" };
+  const ANCORA = { p2: "uf", p1: "pres1", gov: "gov", sen: "sen" };
+  // Os deputados de cada UF estão na página do estado (12/12/2026).
+  const ESTADO = { depf: "deputado-federal", depe: "deputado-estadual" };
 
   let cargo = radios.find((r) => r.checked)?.value ?? radios[0].value;
   let ativa = "";
@@ -136,7 +138,7 @@ function iniciar() {
       partes.push(el("p", "cartao-sub", "O resumo do estado não carregou; os números estão na página de dados."));
     }
     const link = el("a", "cartao-link", d ? d.t : "Ver os dados do estado");
-    link.href = d ? d.h : `${DADOS}#${ANCORA[cargo] ?? "uf"}-${uf}`;
+    link.href = d ? d.h : ESTADO[cargo] ? `/estado/${uf}/#${ESTADO[cargo]}` : `${DADOS}#${ANCORA[cargo] ?? "uf"}-${uf}`;
     const p = el("p");
     p.append(link);
     partes.push(p);

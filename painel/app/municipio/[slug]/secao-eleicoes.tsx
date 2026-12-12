@@ -13,6 +13,9 @@ import est from "./secao-eleicoes.module.css";
  * (`partidos.module.css`), como na página das eleições (26/10/2026); os outros e
  * o governador ficam cinza, sem cor de partido entre vários partidos.
  */
+/** O corte da versão curta, em % dos válidos (aqui, na UF ou no país). */
+const CORTE = 3;
+
 function corDe(chave: string, partido: string): string {
   if (chave[0] !== "p") return "";
   return (partido === "PT" ? est.pt : partido === "PL" ? est.pl : "") ?? "";
@@ -57,27 +60,43 @@ export default function SecaoEleicoes(
         // A barra escala pela maior fatia do cargo (`numeros-publicos-desenho.md`,
         // "Barra em tabela"); o JS ao vivo refaz a largura com o número do TSE.
         const maior = Math.max(...g.linhas.map((l) => l.pct ?? 0));
+        // Versão curta (espec `numeros-publicos-valor-proprio.md`, Fase A,
+        // "Eleições"; sim do Peter em 12/12/2026): fica quem tem ao menos
+        // CORTE% dos válidos aqui, na UF ou no país (no mínimo os dois
+        // primeiros); o resto vira uma linha "Outros", sem `data-n`, que o JS
+        // ao vivo não toca. A lista inteira segue na página das eleições.
+        const fica = g.linhas.filter((l, i) => i < 2 ||
+          Math.max(l.pct ?? 0, l.pctUf ?? 0, l.pctBr ?? 0) >= CORTE);
+        const resto = g.linhas.filter((l) => !fica.includes(l));
+        const presidente = g.cargo === "Presidente";
+        const pctOuNada = (x: number | null) => (x === null ? "—" : `${br(x, 2)}%`);
         return (
         <div key={g.chave} data-cargo={g.chave} data-url={urlMunicipio(g.chave, ele.uf, ele.tse)}>
           <h3 className={est.cargo}>{g.cargo}, {g.turno}º turno ({dataDoTurno(g.turno)})</h3>
           <table className={est.tabela}>
             <caption className="so-leitor">
               {g.cargo}, {g.turno}º turno, em {m.nome}: votos e percentual dos válidos
+              aqui, em {ele.uf.toUpperCase()}{presidente ? " e no Brasil" : ""}
+              {resto.length > 0 ? `; com menos de ${CORTE}% em todos, somados em Outros` : ""}
             </caption>
             <thead>
               <tr>
                 <th scope="col">Candidato</th>
                 <th scope="col">Votos</th>
-                <th scope="col">%</th>
+                <th scope="col">% aqui</th>
+                <th scope="col">% {ele.uf.toUpperCase()}</th>
+                {presidente && <th scope="col">% Brasil</th>}
                 <th scope="col" className={est.colBarra}><span className="so-leitor">Barra</span></th>
               </tr>
             </thead>
             <tbody>
-              {g.linhas.map((l) => (
+              {fica.map((l) => (
                 <tr key={l.n} data-n={l.n}>
                   <th scope="row">{l.nome} <span className={est.partido}>({l.partido})</span></th>
                   <td data-v>{br(l.votos)}</td>
                   <td data-p>{l.pct === null ? "anulado" : `${br(l.pct, 2)}%`}</td>
+                  <td>{pctOuNada(l.pctUf)}</td>
+                  {presidente && <td>{pctOuNada(l.pctBr)}</td>}
                   <td className={est.colBarra} aria-hidden="true">
                     {/* Anulado não tem barra: um filete diria 0%. */}
                     {l.pct !== null && <span className={`${est.barra} ${corDe(g.chave, l.partido)}`} data-b
@@ -85,6 +104,19 @@ export default function SecaoEleicoes(
                   </td>
                 </tr>
               ))}
+              {resto.length > 0 && (
+                <tr>
+                  <th scope="row">
+                    Outros {resto.length} candidatos{" "}
+                    <span className={est.partido}>(lista na <a href={CAMINHO}>página das eleições</a>)</span>
+                  </th>
+                  <td>{br(resto.reduce((s, l) => s + l.votos, 0))}</td>
+                  <td>{`${br(resto.reduce((s, l) => s + (l.pct ?? 0), 0), 2)}%`}</td>
+                  <td></td>
+                  {presidente && <td></td>}
+                  <td className={est.colBarra} aria-hidden="true"></td>
+                </tr>
+              )}
             </tbody>
           </table>
           <p className={est.rodape}>

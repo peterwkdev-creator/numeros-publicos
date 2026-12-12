@@ -165,6 +165,10 @@ export interface LinhaMunicipal {
   votos: number;
   /** null quando o voto do candidato não entra nos válidos (anulado). */
   pct: number | null;
+  /** O % do candidato na UF do município, como o TSE o publica; null sem dado. */
+  pctUf: number | null;
+  /** O % no país (só presidente); null no governador e sem dado. */
+  pctBr: number | null;
 }
 
 export interface CargoMunicipal {
@@ -210,6 +214,10 @@ export function eleicaoDoMunicipio(
     const ordem = presidente ? mm.ordem[chave as "p1" | "p2"] : mm.ordem[chave as "g1" | "g2"][reg.uf];
     if (!ref || !ordem) continue;
     const porNumero = new Map(ref.candidatos.map((c) => [c.n, c]));
+    // A comparação: o % na UF (presidente: o resultado da UF; governador: o
+    // próprio `ref`) e no país (só presidente), como o TSE os publica.
+    const refUf = presidente ? e.presidente[turno].ufs[reg.uf] : ref;
+    const pctNaUf = new Map((refUf?.candidatos ?? []).map((c) => [c.n, c]));
     const votos = linha.slice(campos.length);
     const totalCandidatos = votos.reduce((s, v) => s + v, 0);
     const linhas = ordem
@@ -219,6 +227,8 @@ export function eleicaoDoMunicipio(
         return {
           n, nome: c.nome, partido: c.partido, votos: votos[i]!,
           pct: valido ? pctTse(votos[i]!, totalCandidatos) : null,
+          pctUf: valido ? (pctNaUf.get(n)?.pct ?? null) : null,
+          pctBr: valido && presidente ? c.pct : null,
         };
       })
       .sort((a, b) => b.votos - a.votos || a.n.localeCompare(b.n));

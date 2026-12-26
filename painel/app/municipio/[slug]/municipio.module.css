@@ -240,6 +240,13 @@
   color: var(--tinta-suave);
 }
 
+/* A linha do próprio município na tabela da região (17/12/2026). Depois da
+   regra acima e mais específica que ela, para vencer sem depender da ordem. */
+.serie tbody tr[aria-current="true"] > * {
+  background: var(--acento-suave);
+  color: var(--tinta);
+}
+
 /* .serie .num vence .serie td (text-align: left). */
 .serie .num,
 .num {

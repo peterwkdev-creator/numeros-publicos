@@ -12,6 +12,7 @@ import { EMPRESAS, medianaDaColunaCache, PARES_TRABALHO, RENDA_CENSO } from "../
 import { dataBr, indiceSimei, simeiDe } from "../../../lib/simei";
 import { emendasDe, porHabitante, porHabitanteDaUf } from "../../../lib/emendas";
 import { pixDe } from "../../../lib/pix";
+import { idebNaUltimaEdicao, indicadoresDe, pessoalComparavel, pibPorHabitanteDe, tabelaDaRegiao } from "../../../lib/regiao";
 import type { Dados, Municipio } from "./apoio";
 import type Estilos from "./municipio.module.css";
 
@@ -53,6 +54,16 @@ function calcularContexto(dados: Dados, m: Municipio) {
   const regiao = daMesmaRegiao(regioes, doEstado, m.codigo);
   const pelaRegiao = !!regiao && regiao.vizinhos.length > 0;
   const vizinhos = pelaRegiao ? regiao.vizinhos : vizinhosDe(doEstado, m.codigo);
+  // A região lado a lado (Fase B, 17/12/2026): este município, os vizinhos e
+  // a mediana, com as contas da página de cada um. Sem região, só a lista.
+  const tabelaRegiao = pelaRegiao
+    ? tabelaDaRegiao(
+        [m, ...regiao.vizinhos].map((x) => ({
+          codigo: x.codigo, nome: x.nome, slug: x.slug,
+          indicadores: indicadoresDe({ ideb, caged, emendas }, x),
+        })),
+        m.codigo)
+    : null;
 
   // O Censo 2022, em pares numerador/denominador. As medianas vêm do cache:
   // recalculá-las em cada uma das 5.571 páginas seriam 186 milhões de operações
@@ -125,7 +136,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
   const estimada = m.valores["populacao-estimada"] ?? null;
   // O PIB vem em MIL reais no agregado do IBGE; per capita em reais inteiros.
   const pibReais = milReaisParaReais(pib);
-  const perCapita = pibReais !== null && pop !== null && pop ? pibReais / pop : null;
+  const perCapita = pibPorHabitanteDe(m.valores);
   // As emendas por habitante, e onde isso cai entre os municípios do estado
   // com pagamento no mesmo ano. Pela população estimada, a mais perto do ano
   // do dinheiro; a frase diz o ano dela.
@@ -140,11 +151,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
     pop, doEstado.map((x) => x.valores["populacao-censo-2022"] ?? null));
   const posPerCapita = posicaoNoEstado(
     perCapita,
-    doEstado.map((x) => {
-      const p = milReaisParaReais(x.valores["pib-municipal"] ?? null);
-      const q = x.valores["populacao-censo-2022"] ?? null;
-      return p !== null && q ? p / q : null;
-    }),
+    doEstado.map((x) => pibPorHabitanteDe(x.valores)),
   );
   // Quantos municípios do estado também não entregaram. Só faz sentido na
   // página de quem não entregou: ali transforma um vazio isolado num padrão.
@@ -191,11 +198,9 @@ function calcularContexto(dados: Dados, m: Municipio) {
   // RCL que a receita deles desmente —, e sem este filtro continuariam aqui:
   // Aparecida/SP sairia do ranking e apareceria como "acima de 99% dos
   // municípios do estado", e entraria na distribuição dos vizinhos.
-  const comparavelNaFaixa = (x: typeof f) =>
-    x?.faixa === "implausivel" ? null : x?.percentual;
   const posicao = posicaoEntre(
-    comparavelNaFaixa(f),
-    municipios.filter((x) => x.uf === m.uf).map((x) => comparavelNaFaixa(x.fiscal)),
+    pessoalComparavel(f),
+    municipios.filter((x) => x.uf === m.uf).map((x) => pessoalComparavel(x.fiscal)),
   );
 
   const quadrimestre = nomeQuadrimestre(fiscal.exercicio, fiscal.periodo);
@@ -209,7 +214,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
 
   // A abertura (Fase 1 da visibilidade, 30/10/2026): os dois fatos acima em
   // que o município fica mais perto de uma ponta do estado. Ver `lib/abertura.ts`.
-  const pessoalComparavel = comparavelNaFaixa(f);
+  const pessoalDoMunicipio = pessoalComparavel(f);
   // Os três temas de 06/11/2026, cada um contra o estado NO MESMO PERÍODO:
   // a posição atual do SIMEI, a última edição do IDEB e o último ano da
   // saúde. Município sem valor nesse período fica de fora (não entra com o
@@ -219,8 +224,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
         doEstado.map((x) => indiceMei.porCodigo.get(x.codigo)?.porMil ?? null))
     : null;
   const ultimaEdicao = ideb.edicoes.length - 1;
-  const idebNaUltima = (codigo: number) =>
-    ideb.serie[String(codigo)]?.find(([i]) => i === ultimaEdicao)?.[1] ?? null;
+  const idebNaUltima = (codigo: number) => idebNaUltimaEdicao(ideb, codigo);
   const idebAtual = idebNaUltima(m.codigo);
   const posIdeb = posicaoNoEstado(idebAtual, doEstado.map((x) => idebNaUltima(x.codigo)));
   const anosSaude = fiscal.saude?.anos ?? [];
@@ -237,10 +241,10 @@ function calcularContexto(dados: Dados, m: Municipio) {
     posEmendas && emendasPh !== null && emendasM
       ? { tema: "emendas", valor: emendasPh, ...posEmendas,
           periodo: String(emendasM.cheio.ano) } : null,
-    posicao && typeof pessoalComparavel === "number"
-      ? { tema: "pessoal", valor: pessoalComparavel, mediana: posicao.mediana,
+    posicao && typeof pessoalDoMunicipio === "number"
+      ? { tema: "pessoal", valor: pessoalDoMunicipio, mediana: posicao.mediana,
           abaixo: posicao.abaixo,
-          acima: posicao.valores.filter((v) => v > pessoalComparavel).length,
+          acima: posicao.valores.filter((v) => v > pessoalDoMunicipio).length,
           de: posicao.base, periodo: String(fiscal.exercicio) } : null,
     posMei && simeiPos && simei.datas.length
       ? { tema: "mei", valor: simeiPos.porMil, ...posMei,
@@ -362,7 +366,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
     .slice(0, 5);
 
   return {
-    snapshot, fiscal, ideb, caged, cagedAnos, emendas, m, atualizado, uf, fatos, abertura, regiao, pelaRegiao, vizinhos, medidas, medianas, serieFuncoes, taxasPais, medidasTrabalho, medianasTrabalho, taxasTrabalho, renda, medianaRenda, salario, medianaSalario, comUf, medianasUf, medianasTrabalhoUf, medianaRendaUf, medianaSalarioUf, legendaMedianas, anoEmpresas, temCensoTrabalho, temEmpresas, cagedM, cagedAnosM, simei, simeiM, simeiPos, simeiTaxaPais, emendasM, pix, pixM, pop, estimada, pibReais, perCapita, emendasPh, posEmendas, posPop, posPerCapita, naoEntregaramNoEstado, consultadosNoEstado, f, instaladoEm, receitaContraRcl, saltoRcl, posicao, quadrimestre, periodoRgf, aberturaRgf, serie, usaveis, condenado, delta, finalCondenado, vazios, semestral, umPeriodo, saude, funcoes, receita, bimestre, aberturaBimestre, exercicioColetado, atrasado, maior, iniciais, finais, medianaIniciais, medianaFinais, educacao, nacional, comparacao, mudancas,
+    snapshot, fiscal, ideb, caged, cagedAnos, emendas, m, atualizado, uf, fatos, abertura, regiao, pelaRegiao, vizinhos, tabelaRegiao, medidas, medianas, serieFuncoes, taxasPais, medidasTrabalho, medianasTrabalho, taxasTrabalho, renda, medianaRenda, salario, medianaSalario, comUf, medianasUf, medianasTrabalhoUf, medianaRendaUf, medianaSalarioUf, legendaMedianas, anoEmpresas, temCensoTrabalho, temEmpresas, cagedM, cagedAnosM, simei, simeiM, simeiPos, simeiTaxaPais, emendasM, pix, pixM, pop, estimada, pibReais, perCapita, emendasPh, posEmendas, posPop, posPerCapita, naoEntregaramNoEstado, consultadosNoEstado, f, instaladoEm, receitaContraRcl, saltoRcl, posicao, quadrimestre, periodoRgf, aberturaRgf, serie, usaveis, condenado, delta, finalCondenado, vazios, semestral, umPeriodo, saude, funcoes, receita, bimestre, aberturaBimestre, exercicioColetado, atrasado, maior, iniciais, finais, medianaIniciais, medianaFinais, educacao, nacional, comparacao, mudancas,
   };
 }
 

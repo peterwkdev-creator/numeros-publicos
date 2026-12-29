@@ -34,8 +34,8 @@ import {
 } from "../lib/fiscal.ts";
 import { posicaoEntre, posicaoNoEstado, rotuloAbaixo } from "../lib/posicao.ts";
 import {
-  aberturaDe, empatados, escolherFatos, extremidade, fraseDe, MINIMO_ABERTURA, rotuloDe, TEMAS,
-  type FatoDoEstado, type Tema,
+  aberturaDe, empatados, escolherFatos, extremidade, fraseDe, fraseEmprego, frasePaisDe, lugarEm,
+  MINIMO_ABERTURA, ordenar, rotuloDe, TEMAS, type Emprego, type FatoDoEstado, type Tema,
 } from "../lib/abertura.ts";
 import { daMesmaRegiao, deEstado, emContracao, medianaDePessoal, type SnapshotRegioes } from "../lib/estado.ts";
 import { trilha } from "../lib/jsonld.ts";
@@ -3667,3 +3667,102 @@ test("o contexto do município guarda o último: a mesma chamada devolve o mesmo
   // Outro snapshot (mesmo conteúdo, outro objeto) não reaproveita.
   assert.notEqual(montarContexto({ ...dados, snapshot: { ...dados.snapshot } }, a), de_novo);
 });
+
+// --- A abertura com o país e o emprego (Fase B, item 2, 28/12/2026) ---
+
+test("lugarEm conta abaixo e acima por busca binária, com empate", () => {
+  const l = ordenar([5, 1, 3, 3, 3, 9, 7, 2, 8, 6, null, Number.NaN, undefined]);
+  assert.deepEqual(l, [1, 2, 3, 3, 3, 5, 6, 7, 8, 9]);
+  assert.deepEqual(lugarEm(3, l), { abaixo: 2, acima: 5, de: 10 });
+  assert.deepEqual(lugarEm(9, l), { abaixo: 9, acima: 0, de: 10 });
+  assert.deepEqual(lugarEm(1, l), { abaixo: 0, acima: 9, de: 10 });
+  // Igual à contagem direta de `posicaoNoEstado`.
+  const p = posicaoNoEstado(3, l)!;
+  assert.deepEqual(lugarEm(3, l), { abaixo: p.abaixo, acima: p.acima, de: p.de });
+  assert.equal(lugarEm(3, l.slice(0, MINIMO_ABERTURA - 1)), null);
+  assert.equal(lugarEm(Number.NaN, l), null);
+  // Valor fora da lista: sem lugar, em vez de um empate que suporia o município nela.
+  assert.equal(lugarEm(4, l), null);
+  assert.deepEqual(ordenar([-1, 50, 101], (v) => v >= 0 && v <= 100), [50]);
+});
+
+test("frasePaisDe: o lado do país, que pode ser outro que o do estado, e o milhar no ordinal", () => {
+  // O mais populoso do estado, no meio de baixo do país.
+  const f = fato("populacao", 852, 0, 853, { pais: { abaixo: 2570, acima: 3000, de: 5571 } });
+  assert.equal(frasePaisDe(f), "No país, é o 2.571º menos populoso dos 5.571 municípios");
+  assert.equal(frasePaisDe(fato("pib", 0, 99, 100, { pais: { abaixo: 5569, acima: 0, de: 5570 } })),
+    "No país, tem o maior PIB por habitante dos 5.570 municípios");
+  assert.equal(frasePaisDe(fato("pessoal", 0, 99, 100, { pais: { abaixo: 10, acima: 4000, de: 5013 } })),
+    "No país, teve o 11º menor gasto com pessoal entre os 5.013 municípios que entregaram o relatório, empatado com outros 1.002 municípios");
+  assert.equal(frasePaisDe(fato("pib", 0, 99, 100)), null);
+  assert.equal(frasePaisDe(fato("pib", 0, 99, 100, { pais: { abaixo: 0, acima: 5, de: 6 } })), null);
+});
+
+test("frasePaisDe: uma frase por tema, sem adjetivo de valor", () => {
+  const vistas = new Set<string>();
+  for (const tema of TEMAS) {
+    for (const pais of [{ abaixo: 99, acima: 0, de: 100 }, { abaixo: 0, acima: 99, de: 100 }]) {
+      const frase = frasePaisDe(fato(tema, 50, 49, 100, { pais }))!;
+      assert.match(frase, /^No país, /);
+      assert.doesNotMatch(frase, /\b(demais|alto|baixo|rico|pobre|excessiv|bom|ruim|melhor|pior)/i, frase);
+      vistas.add(frase.replace(/\d[\d.]*º? ?/g, ""));
+    }
+  }
+  assert.equal(vistas.size, TEMAS.length * 2);
+});
+
+const emprego = (extra: Partial<Emprego> = {}): Emprego =>
+  ({ admissoes: 1234, desligamentos: 1100, saldo: 134, ate: "outubro de 2026", noEstado: null, ...extra });
+
+test("fraseEmprego muda de forma pelo sinal, o maior número primeiro", () => {
+  assert.equal(fraseEmprego(emprego(), "AL"),
+    "Nos 12 meses até outubro de 2026, teve mais admissões que desligamentos com carteira assinada, segundo o Novo Caged: 1.234 admissões contra 1.100 desligamentos, saldo de +134");
+  assert.equal(fraseEmprego(emprego({ admissoes: 90, desligamentos: 101, saldo: -11 }), "AL"),
+    "Nos 12 meses até outubro de 2026, teve mais desligamentos que admissões com carteira assinada, segundo o Novo Caged: 101 desligamentos contra 90 admissões, saldo de \u221211");
+  assert.equal(fraseEmprego(emprego({ admissoes: 12, desligamentos: 12, saldo: 0 }), "AL"),
+    "Nos 12 meses até outubro de 2026, teve tantas admissões quanto desligamentos com carteira assinada, segundo o Novo Caged: 12 de cada");
+  assert.equal(fraseEmprego(emprego({ admissoes: 0, desligamentos: 0, saldo: 0 }), "AL"),
+    "Nos 12 meses até outubro de 2026, não teve admissão nem desligamento com carteira assinada, segundo o Novo Caged");
+  assert.match(fraseEmprego(emprego({ admissoes: 1, desligamentos: 0, saldo: 1 }), "AL"),
+    /: 1 admissão contra 0 desligamentos, saldo de \+1$/);
+});
+
+test("fraseEmprego leva a posição no estado pelo saldo por mil, com o piso", () => {
+  assert.match(fraseEmprego(emprego({ noEstado: { abaixo: 98, acima: 3, de: 102 } }), "AL"),
+    /, saldo de \+134; por mil habitantes, é o 4º maior saldo dos 102 municípios de Alagoas com 100 mil habitantes ou mais$/);
+  assert.match(fraseEmprego(emprego({ noEstado: { abaixo: 0, acima: 101, de: 102 } }), "AL"),
+    /; por mil habitantes, é o menor saldo dos 102 municípios de Alagoas com 100 mil habitantes ou mais$/);
+  // Empate: o mesmo aviso das outras frases.
+  assert.match(fraseEmprego(emprego({ noEstado: { abaixo: 90, acima: 3, de: 102 } }), "AL"),
+    /é o 4º maior saldo dos 102 municípios de Alagoas com 100 mil habitantes ou mais, empatado com outros 8 municípios$/);
+  // Sem admissão nem desligamento, não há saldo a pôr em fila.
+  assert.doesNotMatch(fraseEmprego(emprego({ admissoes: 0, desligamentos: 0, saldo: 0,
+    noEstado: { abaixo: 40, acima: 20, de: 102 } }), "AL"), /por mil/);
+  assert.doesNotMatch(fraseEmprego(emprego({ noEstado: { abaixo: 0, acima: 5, de: 6 } }), "AL"), /por mil/);
+});
+
+test("a abertura põe o país depois de cada fato e o emprego no fim", () => {
+  const t = aberturaDe("Arapiraca", "AL", [
+    fato("populacao", 100, 1, 102, { pais: { abaixo: 5400, acima: 170, de: 5571 } }),
+    fato("pib", 3, 98, 102, { periodo: "2023" }),
+  ], emprego())!;
+  assert.match(t, /^Arapiraca é o 2º mais populoso dos 102 municípios de Alagoas, [^.]*\)\. No país, é o 171º mais populoso dos 5\.571 municípios\. Tem o 4º menor PIB/);
+  assert.match(t, /\)\. Nos 12 meses até outubro de 2026, teve mais admissões/);
+  assert.ok(t.endsWith("saldo de +134."));
+  // Sem fato, nem o emprego salva a abertura: o DF volta ao texto antigo.
+  assert.equal(aberturaDe("Brasília", "DF", [], emprego()), null);
+});
+
+test("no contexto, a abertura traz o país e o emprego com o número da seção do Caged", async () => {
+  const { carregar } = await import(new URL("../app/municipio/[slug]/apoio.ts", import.meta.url).href);
+  const { montarContexto } = await import(new URL("../app/municipio/[slug]/contexto.ts", import.meta.url).href);
+  const dados = await carregar();
+  const m = dados.municipios.find((x: { nome: string; uf: string }) => x.nome === "Campinas" && x.uf === "SP")!;
+  const c = montarContexto(dados, m);
+  assert.ok(c.abertura);
+  assert.match(c.abertura, /No país, /);
+  assert.ok(c.fatos.every((f: FatoDoEstado) => f.pais && f.pais.de > f.de), "a lista do país é maior que a do estado");
+  assert.ok(c.cagedM);
+  assert.ok(c.abertura.includes(`saldo de ${comSinal(c.cagedM.saldo)}`));
+});
+

@@ -3,11 +3,11 @@ import { atualizadoEm } from "../../../lib/sitemap";
 import { daMesmaRegiao, deEstado, vizinhosDe } from "../../../lib/estado";
 import { MINIMO_MEDIANA, medianasSaudeCache, rankingCache } from "../../../lib/nacional";
 import { posicaoEntre, posicaoNoEstado } from "../../../lib/posicao";
-import { aberturaDe, escolherFatos } from "../../../lib/abertura";
+import { aberturaDe, escolherFatos, lugarEm, ordenar, type Tema } from "../../../lib/abertura";
 import { compararFuncoes, DESLOCAMENTO_MINIMO, funcoesRecentesDe, INSTALADO_EM, interrupcoes, rclDesmentida, receitaDe, receitaRecenteDe, saltoSobreAHistoria, nomeQuadrimestre, fraseBimestre, fraseDozeMeses, saudeDe, serieDePessoal, variacao, atualDeFuncoes, serieFuncoesDe } from "../../../lib/fiscal";
 import { medianaGeral, trajetoriaDe } from "../../../lib/ideb";
 import { linhasDaUf, medianasCache, medidasDe, taxasCache } from "../../../lib/censo";
-import { cagedAnosDe, cagedDe } from "../../../lib/caged";
+import { cagedAnosDe, cagedDe, nomeCompetencia, POPULACAO_MINIMA_POR_MIL } from "../../../lib/caged";
 import { EMPRESAS, medianaDaColunaCache, PARES_TRABALHO, RENDA_CENSO } from "../../../lib/trabalho";
 import { dataBr, indiceSimei, simeiDe } from "../../../lib/simei";
 import { emendasDe, porHabitante, porHabitanteDaUf } from "../../../lib/emendas";
@@ -33,6 +33,56 @@ export function montarContexto(dados: Dados, m: Municipio) {
 }
 
 let ultimo: { snapshot: Dados["snapshot"]; codigo: Municipio["codigo"]; c: ReturnType<typeof calcularContexto> } | null = null;
+
+/**
+ * As listas do país para a abertura (Fase B, 28/12/2026), em ordem crescente:
+ * cada tema com os filtros da lista do estado, e o saldo do Caged por mil
+ * habitantes de cada estado. Uma vez por conjunto de dados; por página seriam
+ * 5.571 leituras por tema, 31 milhões no build.
+ */
+type ListasDoPais = {
+  chave: readonly object[];
+  /** Um recorte de `municipios` com o mesmo snapshot (teste) não reusa as listas. */
+  quantos: number;
+  pais: Record<Tema, number[]>;
+  cagedPorMilUf: Map<string, number[]>;
+};
+
+let listas: ListasDoPais | null = null;
+
+function listasDoPais(dados: Dados): ListasDoPais {
+  const { snapshot, fiscal, ideb, simei, emendas, caged, municipios } = dados;
+  // O `municipios` nasce de novo a cada `carregar()`; os objetos lidos, não.
+  const chave = [snapshot, fiscal, ideb, simei, emendas, caged];
+  if (listas && listas.quantos === municipios.length
+    && listas.chave.every((o, i) => o === chave[i])) return listas;
+  const ufs = [...new Set(municipios.map((x) => x.uf))];
+  const anosSaude = fiscal.saude?.anos ?? [];
+  const pais: Record<Tema, number[]> = {
+    populacao: ordenar(municipios.map((x) => x.valores["populacao-censo-2022"])),
+    pib: ordenar(municipios.map((x) => pibPorHabitanteDe(x.valores))),
+    emendas: ordenar(ufs.flatMap((uf) => porHabitanteDaUf(emendas, snapshot, uf))),
+    // O mesmo recorte de `posicaoEntre`: plausível e de 0 a 100%.
+    pessoal: ordenar(municipios.map((x) => pessoalComparavel(x.fiscal)), (v) => v >= 0 && v <= 100),
+    mei: ordenar([...indiceSimei(simei, municipios).porCodigo.values()].map((x) => x.porMil)),
+    ideb: ordenar(municipios.map((x) => idebNaUltimaEdicao(ideb, x.codigo))),
+    saude: ordenar(municipios.map((x) =>
+      fiscal.saude?.porMunicipio[String(x.codigo)]?.[anosSaude.length - 1])),
+  };
+  const porUf = new Map<string, number[]>();
+  for (const x of municipios) {
+    const c = cagedDe(caged, x.codigo);
+    const p = x.valores["populacao-estimada"] ?? null;
+    // Só o porte do ranking do Caged: abaixo dele, o saldo por mil é ruído.
+    if (!c || p === null || p < POPULACAO_MINIMA_POR_MIL) continue;
+    const lista = porUf.get(x.uf) ?? [];
+    lista.push((c.saldo * 1000) / p);
+    porUf.set(x.uf, lista);
+  }
+  const cagedPorMilUf = new Map([...porUf].map(([uf, l]) => [uf, ordenar(l)]));
+  listas = { chave, quantos: municipios.length, pais, cagedPorMilUf };
+  return listas;
+}
 
 function calcularContexto(dados: Dados, m: Municipio) {
   const { snapshot, fiscal, ideb, idebFinais, caged, cagedAnos, emendas, regioes, simei, pix, municipios } = dados;
@@ -232,6 +282,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
     fiscal.saude?.porMunicipio[String(codigo)]?.[anosSaude.length - 1] ?? null;
   const saudeAtual = saudeNoUltimo(m.codigo);
   const posSaude = posicaoNoEstado(saudeAtual, doEstado.map((x) => saudeNoUltimo(x.codigo)));
+  const doPais = listasDoPais(dados);
   const fatos = escolherFatos([
     posPop && pop !== null
       ? { tema: "populacao", valor: pop, ...posPop, periodo: null } : null,
@@ -255,8 +306,21 @@ function calcularContexto(dados: Dados, m: Municipio) {
     posSaude && saudeAtual !== null
       ? { tema: "saude", valor: saudeAtual, ...posSaude,
           periodo: String(anosSaude[anosSaude.length - 1]) } : null,
-  ]);
-  const abertura = aberturaDe(m.nome, m.uf, fatos);
+  ]).map((x) => ({ ...x, pais: lugarEm(x.valor, doPais.pais[x.tema]) }));
+  // O emprego com carteira (Fase B, 28/12/2026), fora da escolha: ver
+  // `fraseEmprego`. Sai só com o Caged e a população estimada.
+  const emprego = cagedM && estimada !== null && estimada > 0
+    ? {
+        admissoes: cagedM.admissoes,
+        desligamentos: cagedM.desligamentos,
+        saldo: cagedM.saldo,
+        ate: nomeCompetencia(cagedM.ultimo.competencia),
+        noEstado: estimada >= POPULACAO_MINIMA_POR_MIL
+          ? lugarEm((cagedM.saldo * 1000) / estimada, doPais.cagedPorMilUf.get(m.uf) ?? [])
+          : null,
+      }
+    : null;
+  const abertura = aberturaDe(m.nome, m.uf, fatos, emprego);
   // `serieDePessoal`, e não a série crua: o ponto que o cartão condena pela
   // RCL desmentida não pode sustentar a variação nem o traço do gráfico.
   const { todos: serie, usaveis, condenado } =

@@ -21,6 +21,8 @@ from numeros_publicos.ibge import Municipio, Observacao, Resposta, serie
 FIXTURES = Path(__file__).parent / "fixtures"
 SERGIPE = (FIXTURES / "municipios_se.json").read_text(encoding="utf-8")
 PIB_SE = (FIXTURES / "pib2021_se.json").read_text(encoding="utf-8")
+# O registro que leva o período anterior ao snapshot (`com_anterior`).
+PIB = frozenset({"pib-municipal"})
 
 
 class TestFormaDoSnapshot(unittest.TestCase):
@@ -44,7 +46,8 @@ class TestFormaDoSnapshot(unittest.TestCase):
         # Exatamente as que `type Snapshot` declara no painel.
         self.assertEqual(
             set(self.snap),
-            {"geradoEm", "fonte", "colunas", "indicadores", "ufs", "municipios"})
+            {"geradoEm", "fonte", "colunas", "indicadores", "ufs", "municipios",
+             "anteriores"})
 
     def test_indicador_carrega_a_procedencia(self):
         ind = self.snap["indicadores"][0]
@@ -127,7 +130,8 @@ class TestTravaDoEncolhimento(unittest.TestCase):
     def _exportar(self, quantos: int, permitir: bool = False,
                   indicadores: int = 13, ufs: int = 27,
                   carimbo: str = "2026-09-07T00:00:00",
-                  com_valor: int | None = None) -> int:
+                  com_valor: int | None = None,
+                  anteriores: int | None = None) -> int:
         """Chama `exportar` com um snapshot daquele tamanho, em cada dimensão.
 
         `carimbo` é o que muda a cada execução do cron sem o dado mudar:
@@ -155,12 +159,19 @@ class TestTravaDoEncolhimento(unittest.TestCase):
             falso["colunas"] = ["codigo", "nome", "uf", "populacao-estimada"]
             falso["municipios"] = [[i, "m", "UF", 1000.0 if i < com_valor else None]
                                    for i in range(quantos)]
+        if anteriores is not None:
+            # O período anterior da estimativa, com valor nos `anteriores`
+            # primeiros municípios (29/12/2026).
+            falso["anteriores"] = {"populacao-estimada": {
+                "periodo": "2025", "origem": "teste", "coletadoEm": carimbo,
+                "valores": {str(i): 1000.0 for i in range(anteriores)}}}
 
         class ArmazemFalso:
             def __init__(self, *a, **k) -> None: ...
             def __enter__(self): return self
             def __exit__(self, *a) -> None: ...
-            def snapshot(self, nao_somaveis=frozenset()): return falso
+            def snapshot(self, nao_somaveis=frozenset(), com_anterior=frozenset()):
+                return falso
 
         args = SimpleNamespace(banco=":memory:", saida=str(self.destino),
                                permitir_encolher=permitir, regiao="NE")
@@ -282,6 +293,38 @@ class TestTravaDoEncolhimento(unittest.TestCase):
         self._exportar(5571, com_valor=5570)
         self.assertEqual(self._exportar(5571, com_valor=5571), 0)
 
+    def test_perder_o_periodo_ANTERIOR_e_RECUSADO(self) -> None:
+        # 29/12/2026: um checkout limpo que ingerisse só o período vigente
+        # apagaria a variação do cartão sem mexer em nenhuma outra contagem.
+        self._exportar(5571, anteriores=5571)
+        antes = self.destino.read_text(encoding="utf-8")
+        with self.assertRaises(SystemExit) as ctx:
+            self._exportar(5571)
+        self.assertIn("período anterior de populacao-estimada",
+                      str(ctx.exception))
+        self.assertIn("de 5571 para 0", str(ctx.exception))
+        self.assertEqual(self.destino.read_text(encoding="utf-8"), antes)
+
+    def test_periodo_anterior_que_ENCOLHE_e_RECUSADO(self) -> None:
+        self._exportar(5571, anteriores=5571)
+        with self.assertRaises(SystemExit) as ctx:
+            self._exportar(5571, anteriores=75)
+        self.assertIn("de 5571 para 75", str(ctx.exception))
+
+    def test_ganhar_ou_manter_o_periodo_anterior_passa(self) -> None:
+        self._exportar(5571)
+        self.assertEqual(self._exportar(5571, anteriores=5570), 0)
+        self.assertEqual(self._exportar(5571, anteriores=5571), 0)
+
+    def test_so_o_carimbo_do_ANTERIOR_mudar_nao_reescreve(self) -> None:
+        # O CI refaz o `coletadoEm` do anterior a cada checkout limpo, como o
+        # dos indicadores: sem tirá-lo da comparação, todo cron publicaria.
+        self._exportar(5571, anteriores=5571, carimbo="2026-12-21T09:00:00")
+        antes = self.destino.read_text(encoding="utf-8")
+        self.assertEqual(self._exportar(5571, anteriores=5571,
+                                        carimbo="2026-12-28T09:00:00"), 0)
+        self.assertEqual(self.destino.read_text(encoding="utf-8"), antes)
+
 
 class TestPeriodoVigente(unittest.TestCase):
     """Um período por indicador, e tudo dele sai desse período.
@@ -353,6 +396,45 @@ class TestPeriodoVigente(unittest.TestCase):
         esperado = sum(o.valor for o in self.novo if o.valor is not None) + 1000
         self.assertAlmostEqual(snap["ufs"][0]["totais"]["pib-municipal"],
                                esperado, places=2)
+
+    def test_o_periodo_anterior_sai_a_parte_com_os_valores_dele(self) -> None:
+        # A outra ponta da variação do cartão (29/12/2026): os valores de
+        # 2021, fora de `colunas`, e o faltante de 2023 continua lá.
+        ant = self.db.snapshot(com_anterior=PIB)["anteriores"]["pib-municipal"]
+        self.assertEqual(ant["periodo"], "2021")
+        esperado = {str(o.municipio): o.valor for o in self.antigo
+                    if o.valor is not None}
+        self.assertEqual(ant["valores"], esperado)
+        self.assertNotIn("pib-municipal@2021", self.db.snapshot()["colunas"])
+
+    def test_revisao_no_periodo_anterior_vale_a_ultima(self) -> None:
+        alvo = next(o for o in self.antigo if o.valor is not None)
+        self.db.gravar_observacoes("pib-municipal", [
+            Observacao(alvo.municipio, "2021", alvo.valor + 7, alvo.origem)])
+        ant = self.db.snapshot(com_anterior=PIB)["anteriores"]["pib-municipal"]
+        self.assertEqual(ant["valores"][str(alvo.municipio)], alvo.valor + 7)
+
+    def test_indicador_de_um_periodo_so_nao_tem_anterior(self) -> None:
+        self.db.registrar_indicador("populacao-estimada", "População",
+                                    "Pessoas", 6579, 9324)
+        self.db.gravar_observacoes("populacao-estimada", [
+            Observacao(o.municipio, "2026", 1000.0, o.origem)
+            for o in self.antigo])
+        snap = self.db.snapshot(
+            com_anterior=frozenset({"pib-municipal", "populacao-estimada"}))
+        self.assertEqual(set(snap["anteriores"]), {"pib-municipal"})
+        self.assertIsNone(self.db.periodo_anterior("populacao-estimada", "2026"))
+        self.assertIsNone(self.db.periodo_anterior("pib-municipal", "2021"))
+
+    def test_so_o_registro_sai_com_o_anterior(self) -> None:
+        # O que o banco local guarda por acaso não vai ao snapshot: o CI, de
+        # checkout limpo, só tem o anterior do que `Serie.anterior` marca.
+        self.assertEqual(self.db.snapshot()["anteriores"], {})  # o padrão
+        self.assertEqual(self.db.snapshot(com_anterior=frozenset())["anteriores"],
+                         {})
+        self.assertEqual(set(self.db.snapshot(
+            com_anterior=frozenset({"pib-municipal"}))["anteriores"]),
+            {"pib-municipal"})
 
 
 class TestPeriodoMaisRecente(unittest.TestCase):

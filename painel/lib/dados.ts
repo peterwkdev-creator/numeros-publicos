@@ -42,7 +42,92 @@ export type Snapshot = {
   indicadores: Indicador[];
   ufs: UF[];
   municipios: LinhaMunicipio[];
+  /** O período ANTERIOR ao vigente de alguns indicadores (hoje só a
+   *  estimativa da população e o PIB), o que a própria fonte publica antes
+   *  do vigente. Fica fora de `colunas` para não engordar cada linha de
+   *  município das 5.571; a chave é o código IBGE em texto. Opcional: snapshot
+   *  sem ela (ou indicador sem anterior) só não mostra a variação. */
+  anteriores?: Record<string, Anterior>;
 };
+
+export type Anterior = {
+  periodo: string;
+  origem: string | null;
+  coletadoEm: string | null;
+  valores: Record<string, number | null>;
+};
+
+/** O valor do período anterior de um indicador para um município, com o ano. */
+export function anteriorDe(
+  snapshot: Snapshot,
+  codigo: string,
+  ibge: number,
+): { periodo: string; valor: number } | null {
+  const a = snapshot.anteriores?.[codigo];
+  const valor = a?.valores[String(ibge)];
+  if (!a || valor === null || valor === undefined) return null;
+  return { periodo: a.periodo, valor };
+}
+
+/**
+ * Quanto um número mudou do período anterior ao atual, em número e em %.
+ *
+ * Sem um dos dois, ou com o anterior zero (a % não existe), devolve `null`, e
+ * a frase não sai: variação inventada é pior que variação ausente.
+ */
+export function variacaoAnterior(
+  atual: number | null | undefined,
+  anterior: number | null | undefined,
+): { diferenca: number; percentual: number } | null {
+  if (atual === null || atual === undefined) return null;
+  if (anterior === null || anterior === undefined || anterior === 0) return null;
+  const diferenca = atual - anterior;
+  return { diferenca, percentual: (diferenca / Math.abs(anterior)) * 100 };
+}
+
+/** `texto` com "+" ou "−" conforme `v`; zero fica sem sinal. O menos é o
+ *  tipográfico, o mesmo do `escalaComSinal` e do `comSinal` do Caged. */
+function prefixarSinal(v: number, texto: string): string {
+  return v > 0 ? `+${texto}` : v < 0 ? `\u2212${texto}` : texto;
+}
+
+/**
+ * A % da variação com sinal e uma casa. Abaixo de 0,05% a uma casa daria
+ * "+0,0%" para uma diferença que existe: sai "variação inferior a 0,1%",
+ * sem sinal (o sinal já está no número ao lado). Não "menos de 0,1%": ao
+ * lado de "−1 pessoa", lido em voz alta, soaria como um segundo número
+ * negativo (revisor, 29/12/2026).
+ */
+export function percentualComSinal(p: number): string {
+  const texto = br(Math.abs(p), 1);
+  if (texto === "0,0") return p === 0 ? "0,0%" : "variação inferior a 0,1%";
+  return prefixarSinal(p, `${texto}%`);
+}
+
+/** A variação de um cartão, com o ano da outra ponta. */
+export type VariacaoComAno = { ano: string; diferenca: number; percentual: number };
+
+/**
+ * A frase da variação da estimativa da população, no cartão.
+ * Mudou aqui, muda o `conferir-numeros.py`, que lê a mesma frase.
+ */
+export function fraseVariacaoPopulacao(v: VariacaoComAno): string {
+  if (v.diferenca === 0) return `Igual à estimativa de ${v.ano}`;
+  const n = Math.abs(v.diferenca);
+  const pessoas = n === 1 ? "pessoa" : "pessoas";
+  return `${prefixarSinal(v.diferenca, br(n, 0))} ${pessoas} em relação à estimativa de ${v.ano} (${percentualComSinal(v.percentual)})`;
+}
+
+/**
+ * A frase da variação do PIB, no cartão. A diferença chega em MIL reais, como
+ * o agregado do IBGE; os dois anos estão a preços correntes, e a frase diz que
+ * a inflação não foi descontada: sem isso, "+8%" parece crescimento real.
+ */
+export function fraseVariacaoPib(v: VariacaoComAno): string {
+  if (v.diferenca === 0) return `Igual a ${v.ano}`;
+  const reais = escala(milReaisParaReais(Math.abs(v.diferenca))).curto;
+  return `${prefixarSinal(v.diferenca, reais)} em relação a ${v.ano} (${percentualComSinal(v.percentual)}), sem descontar a inflação`;
+}
 
 export type Municipio = {
   codigo: number;

@@ -1,4 +1,4 @@
-import { br, milReaisParaReais, periodoDe } from "../../../lib/dados";
+import { anteriorDe, br, milReaisParaReais, periodoDe, variacaoAnterior } from "../../../lib/dados";
 import { atualizadoEm } from "../../../lib/sitemap";
 import { daMesmaRegiao, deEstado, vizinhosDe } from "../../../lib/estado";
 import { MINIMO_MEDIANA, medianasSaudeCache, rankingCache } from "../../../lib/nacional";
@@ -187,6 +187,17 @@ function calcularContexto(dados: Dados, m: Municipio) {
   // O PIB vem em MIL reais no agregado do IBGE; per capita em reais inteiros.
   const pibReais = milReaisParaReais(pib);
   const perCapita = pibPorHabitanteDe(m.valores);
+  // O período ANTERIOR que a fonte publica (Fase B, item 3): a estimativa
+  // de 2025 contra a de 2026, o PIB de 2022 contra o de 2023. A outra ponta
+  // é a da API, não a do banco local, que o CI de checkout limpo não teria.
+  // O PIB fica em mil reais na conta e vira reais só para escrever.
+  const estimadaAnterior = anteriorDe(snapshot, "populacao-estimada", m.codigo);
+  const pibAnterior = anteriorDe(snapshot, "pib-municipal", m.codigo);
+  const vEstimada = variacaoAnterior(estimada, estimadaAnterior?.valor);
+  const varEstimada = estimadaAnterior && vEstimada
+    ? { ano: estimadaAnterior.periodo, ...vEstimada } : null;
+  const vPib = variacaoAnterior(pib, pibAnterior?.valor);
+  const varPib = pibAnterior && vPib ? { ano: pibAnterior.periodo, ...vPib } : null;
   // As emendas por habitante, e onde isso cai entre os municípios do estado
   // com pagamento no mesmo ano. Pela população estimada, a mais perto do ano
   // do dinheiro; a frase diz o ano dela.
@@ -430,7 +441,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
     .slice(0, 5);
 
   return {
-    snapshot, fiscal, ideb, caged, cagedAnos, emendas, m, atualizado, uf, fatos, abertura, regiao, pelaRegiao, vizinhos, tabelaRegiao, medidas, medianas, serieFuncoes, taxasPais, medidasTrabalho, medianasTrabalho, taxasTrabalho, renda, medianaRenda, salario, medianaSalario, comUf, medianasUf, medianasTrabalhoUf, medianaRendaUf, medianaSalarioUf, legendaMedianas, anoEmpresas, temCensoTrabalho, temEmpresas, cagedM, cagedAnosM, simei, simeiM, simeiPos, simeiTaxaPais, emendasM, pix, pixM, pop, estimada, pibReais, perCapita, emendasPh, posEmendas, posPop, posPerCapita, naoEntregaramNoEstado, consultadosNoEstado, f, instaladoEm, receitaContraRcl, saltoRcl, posicao, quadrimestre, periodoRgf, aberturaRgf, serie, usaveis, condenado, delta, finalCondenado, vazios, semestral, umPeriodo, saude, funcoes, receita, bimestre, aberturaBimestre, exercicioColetado, atrasado, maior, iniciais, finais, medianaIniciais, medianaFinais, educacao, nacional, comparacao, mudancas,
+    snapshot, fiscal, ideb, caged, cagedAnos, emendas, m, atualizado, uf, fatos, abertura, regiao, pelaRegiao, vizinhos, tabelaRegiao, medidas, medianas, serieFuncoes, taxasPais, medidasTrabalho, medianasTrabalho, taxasTrabalho, renda, medianaRenda, salario, medianaSalario, comUf, medianasUf, medianasTrabalhoUf, medianaRendaUf, medianaSalarioUf, legendaMedianas, anoEmpresas, temCensoTrabalho, temEmpresas, cagedM, cagedAnosM, simei, simeiM, simeiPos, simeiTaxaPais, emendasM, pix, pixM, pop, estimada, pibReais, perCapita, varEstimada, varPib, emendasPh, posEmendas, posPop, posPerCapita, naoEntregaramNoEstado, consultadosNoEstado, f, instaladoEm, receitaContraRcl, saltoRcl, posicao, quadrimestre, periodoRgf, aberturaRgf, serie, usaveis, condenado, delta, finalCondenado, vazios, semestral, umPeriodo, saude, funcoes, receita, bimestre, aberturaBimestre, exercicioColetado, atrasado, maior, iniciais, finais, medianaIniciais, medianaFinais, educacao, nacional, comparacao, mudancas,
   };
 }
 

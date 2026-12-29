@@ -18,6 +18,7 @@ import {
   maiuscula, periodoDe,
   br, dataCurta, dataPorExtenso, inteiroImpresso, projetar,
   COLUNA_DA_CAPA, rotuloCurto, unidadeDaColuna, type Snapshot,
+  anteriorDe, fraseVariacaoPib, fraseVariacaoPopulacao, percentualComSinal, variacaoAnterior,
 } from "../lib/dados.ts";
 import {
   funcoesDoPais, mediana, medianasSaude, medianasSaudeCache, panoramaEstados,
@@ -3766,3 +3767,58 @@ test("no contexto, a abertura traz o país e o emprego com o número da seção 
   assert.ok(c.abertura.includes(`saldo de ${comSinal(c.cagedM.saldo)}`));
 });
 
+// Fase B, item 3: a variação do cartão contra o período anterior da fonte.
+test("variacaoAnterior: número e %; sem uma ponta ou com anterior zero, nada", () => {
+  assert.deepEqual(variacaoAnterior(110, 100), { diferenca: 10, percentual: 10 });
+  assert.deepEqual(variacaoAnterior(90, 100), { diferenca: -10, percentual: -10 });
+  assert.equal(variacaoAnterior(null, 100), null);
+  assert.equal(variacaoAnterior(100, undefined), null);
+  assert.equal(variacaoAnterior(100, 0), null);
+});
+
+test("percentualComSinal: uma casa, menos tipográfico, e diferença minúscula não vira +0,0%", () => {
+  assert.equal(percentualComSinal(0.93), "+0,9%");
+  assert.equal(percentualComSinal(-3.14), "\u22123,1%");
+  assert.equal(percentualComSinal(0), "0,0%");
+  assert.equal(percentualComSinal(0.004), "variação inferior a 0,1%");
+  assert.equal(percentualComSinal(-0.04), "variação inferior a 0,1%");
+  // A fronteira: 0,05 arredonda para 0,1 (meio para longe do zero, o do Intl).
+  assert.equal(percentualComSinal(0.05), "+0,1%");
+  assert.equal(percentualComSinal(0.0499), "variação inferior a 0,1%");
+});
+
+test("fraseVariacaoPopulacao: sinal, plural e igualdade", () => {
+  assert.equal(
+    fraseVariacaoPopulacao({ ano: "2025", diferenca: 213, percentual: 0.93 }),
+    "+213 pessoas em relação à estimativa de 2025 (+0,9%)");
+  assert.equal(
+    fraseVariacaoPopulacao({ ano: "2025", diferenca: -1, percentual: -0.01 }),
+    "\u22121 pessoa em relação à estimativa de 2025 (variação inferior a 0,1%)");
+  assert.equal(
+    fraseVariacaoPopulacao({ ano: "2025", diferenca: -1024, percentual: -3.1 }),
+    "\u22121.024 pessoas em relação à estimativa de 2025 (\u22123,1%)");
+  assert.equal(fraseVariacaoPopulacao({ ano: "2025", diferenca: 0, percentual: 0 }), "Igual à estimativa de 2025");
+});
+
+test("fraseVariacaoPib: diferença em MIL reais vira reais, e diz que a inflação não saiu", () => {
+  // 19.400 mil reais = R$ 19,4 milhões.
+  assert.equal(
+    fraseVariacaoPib({ ano: "2022", diferenca: 19400, percentual: 2.2 }),
+    `+${escala(19_400_000).curto} em relação a 2022 (+2,2%), sem descontar a inflação`);
+  assert.equal(
+    fraseVariacaoPib({ ano: "2022", diferenca: -500, percentual: -1.5 }),
+    `\u2212${escala(500_000).curto} em relação a 2022 (\u22121,5%), sem descontar a inflação`);
+});
+
+test("anteriorDe: lê a chave anteriores pelo código IBGE; ausente ou nulo, null", () => {
+  const snap = {
+    anteriores: {
+      "pib-municipal": { periodo: "2022", origem: null, coletadoEm: null, valores: { "1100015": 900, "1100023": null } },
+    },
+  } as unknown as Snapshot;
+  assert.deepEqual(anteriorDe(snap, "pib-municipal", 1100015), { periodo: "2022", valor: 900 });
+  assert.equal(anteriorDe(snap, "pib-municipal", 1100023), null);
+  assert.equal(anteriorDe(snap, "pib-municipal", 9999999), null);
+  assert.equal(anteriorDe(snap, "populacao-estimada", 1100015), null);
+  assert.equal(anteriorDe({} as Snapshot, "pib-municipal", 1100015), null);
+});

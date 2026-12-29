@@ -47,6 +47,9 @@ ACARI = 2400109   # código IBGE de Acari/RN
 #: fixture do PIB é de 2021, então 2021 é o "mais recente" dos testes.
 PERIODOS_PIB = Resposta(200, json.dumps([{"id": "2019"}, {"id": "2020"},
                                          {"id": "2021"}]))
+#: O PIB traz também o período anterior que a fonte publica (29/12/2026):
+#: o mesmo fixture com o ano trocado faz as vezes de 2020.
+PIB_SE_2020 = PIB_SE.replace('"2021"', '"2020"')
 
 
 def transporte(*respostas):
@@ -207,6 +210,18 @@ class TestArmazemObservacoes(unittest.TestCase):
         self.assertEqual(linha["municipios"], 76)   # linhas gravadas
         self.assertEqual(linha["com_valor"], 75)    # só as que têm número
 
+    def test_resumo_de_um_periodo_nao_soma_o_anterior(self):
+        # A ingestão grava o período anterior também (`Serie.anterior`): a
+        # tabela do `ingerir-indicador` é do vigente, sem contar os dois.
+        self.db.gravar_observacoes("pib-municipal", self.obs)
+        self.db.gravar_observacoes("pib-municipal", [
+            Observacao(o.municipio, "2023", 1.0, o.origem) for o in self.obs])
+        linha = self.db.resumo_indicador("pib-municipal", "2023")[0]
+        self.assertEqual(linha["municipios"], 75)
+        self.assertEqual(linha["soma"], 75.0)
+        self.assertEqual(
+            self.db.resumo_indicador("pib-municipal")[0]["municipios"], 150)
+
 
 class TestIngestaoDeIndicadorPontaAPonta(unittest.TestCase):
     def setUp(self) -> None:
@@ -235,30 +250,36 @@ class TestIngestaoDeIndicadorPontaAPonta(unittest.TestCase):
         return codigo, saida.getvalue() + erros.getvalue()
 
     def test_ingestao_completa_e_o_indicador_fica_rotulado_pela_fonte(self):
-        # Três respostas: os períodos (o PIB é `MAIS_RECENTE`), os metadados e
-        # a série.
+        # Quatro respostas: os períodos (o PIB é `MAIS_RECENTE`), os
+        # metadados, a série do vigente e a do anterior.
         codigo, saida = self._rodar(PERIODOS_PIB, Resposta(200, PIB_SE),
-                                    Resposta(200, PIB_SE))
+                                    Resposta(200, PIB_SE),
+                                    Resposta(200, PIB_SE_2020))
         self.assertEqual(codigo, 0)
-        self.assertIn("75 lidas", saida)
-        self.assertIn("75 novas", saida)
+        self.assertIn("150 lidas", saida)
+        self.assertIn("150 novas", saida)
 
         with Armazem(self.banco) as db:
             ind = db.indicadores()[0]
             self.assertEqual(ind["unidade"], "Mil Reais")   # veio da resposta
-            self.assertEqual(len(db.observacoes("pib-municipal", limite=200)), 75)
+            obs = db.observacoes("pib-municipal", limite=200)
+            self.assertEqual(len(obs), 150)
+            self.assertEqual({o["periodo"] for o in obs}, {"2020", "2021"})
 
     def test_o_periodo_pedido_e_o_mais_recente_que_a_fonte_publica(self):
         # A resposta lista 2023 ANTES de 2021 de propósito: a escolha é pelo
         # número, não pela ordem.
         codigo, saida = self._rodar(
             Resposta(200, json.dumps([{"id": "2019"}, {"id": "2023"}, {"id": "2021"}])),
-            Resposta(200, PIB_SE), Resposta(200, PIB_SE))
+            Resposta(200, PIB_SE), Resposta(200, PIB_SE), Resposta(200, PIB_SE))
         self.assertEqual(codigo, 0)
         self.assertTrue(self.urls[0].endswith("/agregados/5938/periodos"))
         self.assertIn("/periodos/2023/", self.urls[1])
         self.assertIn("/periodos/2023/", self.urls[2])
-        self.assertIn("período 2023", saida)
+        # O anterior é o período anterior que a FONTE publica (2021), e não
+        # o ano de calendário anterior (2022, que ela não tem).
+        self.assertIn("/periodos/2021/", self.urls[3])
+        self.assertIn("período 2023, 2021", saida)
 
     def test_periodo_anunciado_e_ainda_vazio_nao_e_gravado(self):
         # Todo valor ausente: gravar trocaria o número de todas as páginas por
@@ -274,13 +295,45 @@ class TestIngestaoDeIndicadorPontaAPonta(unittest.TestCase):
         with Armazem(self.banco) as db:
             self.assertEqual(db.observacoes("pib-municipal"), [])
 
-    def test_rodar_de_novo_e_idempotente(self):
-        self._rodar(PERIODOS_PIB, Resposta(200, PIB_SE), Resposta(200, PIB_SE))
+    def test_periodo_ANTERIOR_vazio_nao_grava_nem_o_vigente(self):
+        # Os dois se conferem antes de gravar: anterior todo ausente daria
+        # variação falsa, e o vigente não fica gravado pela metade da coleta.
+        vazio = json.loads(PIB_SE_2020)
+        for resultado in vazio[0]["resultados"]:
+            for item in resultado["series"]:
+                item["serie"] = {k: "..." for k in item["serie"]}
         codigo, saida = self._rodar(PERIODOS_PIB, Resposta(200, PIB_SE),
-                                    Resposta(200, PIB_SE))
+                                    Resposta(200, PIB_SE),
+                                    Resposta(200, json.dumps(vazio)))
+        self.assertEqual(codigo, 1)
+        self.assertIn("período 2020", saida)
+        self.assertIn("sem nenhum valor", saida)
+        with Armazem(self.banco) as db:
+            self.assertEqual(db.observacoes("pib-municipal"), [])
+
+    def test_fonte_com_um_periodo_so_ingere_so_ele(self):
+        codigo, saida = self._rodar(
+            Resposta(200, json.dumps([{"id": "2021"}])),
+            Resposta(200, PIB_SE), Resposta(200, PIB_SE))
+        self.assertEqual(codigo, 0)
+        self.assertEqual(len(self.urls), 3)
+        self.assertIn("75 novas", saida)
+
+    def test_so_a_estimativa_e_o_pib_trazem_o_anterior(self):
+        # O 9509 (empresas) também é `MAIS_RECENTE`, mas a página não mostra
+        # variação dele: não paga a requisição a mais.
+        com = {c for c, s in INDICADORES.items() if s.anterior}
+        self.assertEqual(com, {"populacao-estimada", "pib-municipal"})
+
+    def test_rodar_de_novo_e_idempotente(self):
+        self._rodar(PERIODOS_PIB, Resposta(200, PIB_SE), Resposta(200, PIB_SE),
+                    Resposta(200, PIB_SE_2020))
+        codigo, saida = self._rodar(PERIODOS_PIB, Resposta(200, PIB_SE),
+                                    Resposta(200, PIB_SE),
+                                    Resposta(200, PIB_SE_2020))
         self.assertEqual(codigo, 0)
         self.assertIn("0 novas", saida)
-        self.assertIn("75 já conhecidas", saida)
+        self.assertIn("150 já conhecidas", saida)
 
     def test_falha_da_api_registra_a_coleta_e_nao_grava_pela_metade(self):
         codigo, saida = self._rodar(*[Resposta(500, "boom")] * 4)

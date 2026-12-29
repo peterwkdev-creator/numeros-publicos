@@ -369,6 +369,11 @@ class Serie(NamedTuple):
     variavel: int
     #: O recorte dentro do agregado, ou `None`. Ver `_sufixo_classificacao`.
     classificacao: str | None = None
+    #: Ingerir também o período ANTERIOR que a fonte publica (só com
+    #: `MAIS_RECENTE`): é a outra ponta da variação do cartão (29/12/2026).
+    #: Um checkout limpo (o CI) só tem no banco o que ingere, então o
+    #: anterior tem de vir da coleta, não do banco que por acaso o guarda.
+    anterior: bool = False
     #: Estimativa expandida da **amostra** do Censo: o IBGE arredonda cada
     #: município separadamente, então a soma pode se afastar do total nacional
     #: em até meio por município. Medido em 29/09/2026 nos desocupados (9517):
@@ -490,6 +495,21 @@ def periodo_mais_recente(
     não depender da ordem da resposta. Período que não é número não é o que
     este código sabe tratar, e recusa em vez de escolher às cegas.
     """
+    return periodos_mais_recentes(transporte, agregado, 1, dormir)[0]
+
+
+def periodos_mais_recentes(
+    transporte: Transporte,
+    agregado: int,
+    quantos: int,
+    dormir: Callable[[float], None] = time.sleep,
+) -> list[str]:
+    """Os `quantos` últimos períodos que o agregado publica, do mais novo ao
+    mais velho, lidos da própria API (pode vir menos, se a fonte tem menos).
+
+    O segundo é a outra ponta da variação do cartão (29/12/2026): o período
+    anterior que a FONTE publica, e não o que o banco por acaso guarda.
+    """
     url = url_periodos(agregado)
     dados = buscar_json(transporte, url, dormir)
     try:
@@ -500,7 +520,7 @@ def periodo_mais_recente(
         raise ErroIBGE(f"nenhum período publicado em {url}")
     if not all(i.isdigit() for i in ids):
         raise ErroIBGE(f"período que não é ano em {url}: {ids[-5:]}")
-    return max(ids, key=int)
+    return sorted(set(ids), key=int, reverse=True)[:quantos]
 
 
 def total_da_regiao(dados: object) -> float | None:

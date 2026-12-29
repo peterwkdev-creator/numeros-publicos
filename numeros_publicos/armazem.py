@@ -248,16 +248,26 @@ class Armazem:
         args.append(limite)
         return list(self.con.execute(sql, args))
 
-    def resumo_indicador(self, indicador: str) -> list[sqlite3.Row]:
+    def resumo_indicador(self, indicador: str,
+                         periodo: str | None = None) -> list[sqlite3.Row]:
         """Por UF: quantos municípios, soma e média. `NULL` não entra na conta —
-        média sobre valor ausente seria média inventada."""
-        return list(self.con.execute(
-            "SELECT m.uf_sigla, COUNT(*) AS municipios,"
-            "       COUNT(o.valor) AS com_valor,"
-            "       SUM(o.valor) AS soma, AVG(o.valor) AS media"
-            "  FROM observacao o JOIN municipio m ON m.codigo = o.municipio"
-            " WHERE o.indicador = ? GROUP BY m.uf_sigla ORDER BY m.uf_sigla",
-            (indicador,)))
+        média sobre valor ausente seria média inventada.
+
+        Com `periodo`, só ele: a ingestão grava também o período anterior
+        (`Serie.anterior`), e somar os dois dobraria a contagem da tabela.
+        `municipios` conta LINHAS: uma revisão do IBGE no mesmo período soma
+        mais uma (só a impressão do `ingerir-indicador`; nada publicado)."""
+        sql = ("SELECT m.uf_sigla, COUNT(*) AS municipios,"
+               "       COUNT(o.valor) AS com_valor,"
+               "       SUM(o.valor) AS soma, AVG(o.valor) AS media"
+               "  FROM observacao o JOIN municipio m ON m.codigo = o.municipio"
+               " WHERE o.indicador = ?")
+        args: list = [indicador]
+        if periodo is not None:
+            sql += " AND o.periodo = ?"
+            args.append(periodo)
+        sql += " GROUP BY m.uf_sigla ORDER BY m.uf_sigla"
+        return list(self.con.execute(sql, args))
 
     def periodo_vigente(self, indicador: str) -> str | None:
         """O período MAIS NOVO gravado para o indicador, comparado como
@@ -271,6 +281,28 @@ class Armazem:
             "SELECT periodo FROM observacao WHERE indicador = ?"
             " ORDER BY CAST(periodo AS INTEGER) DESC, periodo DESC LIMIT 1",
             (indicador,)).fetchone()
+        return linha["periodo"] if linha else None
+
+    def periodo_anterior(self, indicador: str,
+                         vigente: str | None) -> str | None:
+        """O período gravado logo ANTES do vigente, pela mesma comparação
+        numérica, ou `None` se o indicador tem um período só.
+
+        É a outra ponta da variação que o cartão mostra (PIB 2022 → 2023,
+        estimativa 2025 → 2026, Fase B item 3 de 29/12/2026). Não é "o ano
+        anterior": é o período anterior que o IBGE publicou, e a ingestão o
+        traz (`Serie.anterior`) para o checkout limpo do CI tê-lo também.
+
+        A mesma consulta está em `periodo_antes`, no `.claude/conferir-numeros.py`
+        da raiz (de propósito, sem importar daqui): mudou aqui, muda lá.
+        """
+        if vigente is None:
+            return None
+        linha = self.con.execute(
+            "SELECT periodo FROM observacao WHERE indicador = ?"
+            "   AND CAST(periodo AS INTEGER) < CAST(? AS INTEGER)"
+            " ORDER BY CAST(periodo AS INTEGER) DESC, periodo DESC LIMIT 1",
+            (indicador, vigente)).fetchone()
         return linha["periodo"] if linha else None
 
     def valores_vigentes(self, indicador: str,
@@ -293,7 +325,8 @@ class Armazem:
 
     # ------------------------------------------------------------------ snapshot
 
-    def snapshot(self, nao_somaveis: frozenset[str] = frozenset()) -> dict:
+    def snapshot(self, nao_somaveis: frozenset[str] = frozenset(),
+                 com_anterior: frozenset[str] = frozenset()) -> dict:
         """O estado atual, no formato que o painel consome.
 
         **Formato compacto de propósito**: municípios como lista de listas, e não
@@ -356,6 +389,41 @@ class Armazem:
 
         codigos = [i["codigo"] for i in indicadores]
 
+        # ## O período anterior, para a variação do cartão (29/12/2026)
+        #
+        # Fora de `colunas` de propósito: quem lê `colunas` (a capa, o
+        # Explorar, os totais da UF) continua vendo um período por
+        # indicador, e o anterior nunca entra num total nem numa ordenação.
+        # Sai só o indicador que tem dois períodos no banco; o valor de cada
+        # município vem da coleta mais recente DAQUELE período, como o
+        # vigente. Chave pelo código do IBGE em texto (JSON não tem chave
+        # inteira); quem falta no período anterior fica fora, e a página não
+        # mostra variação para ele.
+        # `com_anterior` é o registro (`Serie.anterior`): só o que a ingestão
+        # traz também num checkout limpo. Um período velho que o banco local
+        # guarde por acaso de outro indicador sairia aqui e sumiria na
+        # próxima publicação do CI (a trava a recusaria). Vazio = nenhum: o
+        # padrão não publica nada que o CI não refaça.
+        anteriores = {}
+        for ind in indicadores:
+            if ind["codigo"] not in com_anterior:
+                continue
+            periodo = self.periodo_anterior(ind["codigo"], ind["periodo"])
+            if periodo is None:
+                continue
+            procedencia = self.con.execute(
+                "SELECT origem, MAX(coletado_em) AS coletado_em"
+                "  FROM observacao WHERE indicador = ? AND periodo = ?",
+                (ind["codigo"], periodo)).fetchone()
+            anteriores[ind["codigo"]] = {
+                "periodo": periodo,
+                "origem": procedencia["origem"],
+                "coletadoEm": procedencia["coletado_em"],
+                "valores": {str(m): v for m, v in sorted(
+                    self.valores_vigentes(ind["codigo"], periodo).items())
+                    if v is not None},
+            }
+
         todos = self.municipios()
         municipios = [
             [m["codigo"], m["nome"], m["uf_sigla"],
@@ -397,6 +465,7 @@ class Armazem:
             "indicadores": indicadores,
             "ufs": sorted(ufs.values(), key=lambda u: u["sigla"]),
             "municipios": municipios,
+            "anteriores": anteriores,
         }
 
     # ------------------------------------------------------------------ coletas

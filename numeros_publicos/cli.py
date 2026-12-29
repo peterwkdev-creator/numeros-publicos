@@ -18,7 +18,7 @@ from .ibge import (
     PAUSA_PADRAO,
     ErroIBGE,
     buscar_json,
-    periodo_mais_recente,
+    periodos_mais_recentes,
     metadados_da_serie,
     total_da_regiao,
     url_serie_regiao,
@@ -286,8 +286,10 @@ INDICADORES: dict[str, Serie] = {
     # municipal em dezembro. `MAIS_RECENTE` pergunta à API qual é o último
     # período na hora de ingerir, e o cron passa a trazer o ano novo sozinho.
     # O Censo e os pares abaixo ficam com o ano escrito: são de uma edição só.
-    "populacao-estimada":   Serie(6579, MAIS_RECENTE, 9324),
-    "pib-municipal":        Serie(5938, MAIS_RECENTE, 37),
+    # `anterior=True` traz também o período anterior publicado, para a
+    # variação do cartão (PIB 2022 → 2023, estimativa 2025 → 2026).
+    "populacao-estimada":   Serie(6579, MAIS_RECENTE, 9324, anterior=True),
+    "pib-municipal":        Serie(5938, MAIS_RECENTE, 37, anterior=True),
 
     # --- Censo 2022: pares numerador/denominador ---------------------------
     #
@@ -381,6 +383,8 @@ INDICADORES: dict[str, Serie] = {
 #: Os indicadores que são MÉDIA: o snapshot não os soma. Derivado do
 #: registro, para não haver uma segunda lista que envelheça.
 NAO_SOMAVEIS = frozenset(c for c, s in INDICADORES.items() if s.media)
+#: Os que saem com o período anterior no snapshot (`Serie.anterior`).
+COM_ANTERIOR = frozenset(c for c, s in INDICADORES.items() if s.anterior)
 
 TODOS = "todos"
 
@@ -447,11 +451,16 @@ def _ingerir_um(args, transporte=None, dormir=None) -> int:
             # Dentro do `try`: a consulta dos períodos é uma requisição como as
             # outras, e falhar nela tem de ficar registrado na coleta.
             if periodo == MAIS_RECENTE:
-                periodo = periodo_mais_recente(
-                    transporte, agregado,
-                    **({} if dormir is None else {"dormir": dormir}))
+                # Do mais novo ao mais velho; com `anterior`, os dois últimos
+                # que a fonte publica (pode vir um só, se ela tem um só).
+                periodos = periodos_mais_recentes(
+                    transporte, agregado, 2 if s.anterior else 1, **extra)
+            else:
+                periodos = [periodo]
+            periodo = periodos[0]
             print(f"Ingerindo '{args.indicador}' (agregado {agregado}, período "
-                  f"{periodo}, variável {variavel}) em {len(ufs)} UF(s).")
+                  f"{', '.join(periodos)}, variável {variavel}) "
+                  f"em {len(ufs)} UF(s).")
             # O rótulo e a unidade vêm da própria resposta: assim não divergem
             # da fonte nem dependem de alguém digitar certo.
             amostra = buscar_json(transporte, url_serie(agregado, periodo,
@@ -462,26 +471,34 @@ def _ingerir_um(args, transporte=None, dormir=None) -> int:
             db.registrar_indicador(args.indicador, nome, unidade, agregado,
                                    variavel)
 
-            observacoes = list(buscar_serie(transporte, agregado, periodo,
-                                            variavel, ufs, pausa=args.pausa,
-                                            classificacao=s.classificacao,
-                                            **extra))
+            # Todos os períodos se leem e se conferem ANTES de gravar qualquer
+            # um: falha no anterior não deixa o vigente gravado pela metade.
+            observacoes = []
+            for per in periodos:
+                deste = list(buscar_serie(transporte, agregado, per,
+                                          variavel, ufs, pausa=args.pausa,
+                                          classificacao=s.classificacao,
+                                          **extra))
+                # Período anunciado e ainda vazio (todos os valores ausentes)
+                # não se grava: o snapshot escolhe o período MAIS NOVO do
+                # banco, e gravá-lo trocaria o número de 5.571 páginas por
+                # travessão -- sem mudar nenhuma contagem que a trava do
+                # encolhimento lê. No anterior, mostraria variação falsa.
+                if deste and all(o.valor is None for o in deste):
+                    raise ErroIBGE(
+                        f"período {per} do agregado {agregado} veio sem "
+                        f"nenhum valor em {len(deste)} municípios; nada foi "
+                        f"gravado")
+                observacoes += deste
             lidas = len(observacoes)
-            # Período anunciado e ainda vazio (todos os valores ausentes) não
-            # se grava: o snapshot escolhe o período MAIS NOVO do banco, e
-            # gravá-lo trocaria o número de 5.571 páginas por travessão -- sem
-            # mudar nenhuma contagem que a trava do encolhimento lê.
-            if observacoes and all(o.valor is None for o in observacoes):
-                raise ErroIBGE(
-                    f"período {periodo} do agregado {agregado} veio sem nenhum "
-                    f"valor em {len(observacoes)} municípios; nada foi gravado")
             novas, inalteradas = db.gravar_observacoes(args.indicador,
                                                        observacoes)
         except (Exception, KeyboardInterrupt) as e:
             erro = f"{type(e).__name__}: {e}"
             print(f"\n[!] interrompido: {erro}", file=sys.stderr)
         db.anotar_coleta(args.indicador, lidas, novas, inalteradas, erro)
-        resumo = db.resumo_indicador(args.indicador)
+        resumo = db.resumo_indicador(args.indicador,
+                                     db.periodo_vigente(args.indicador))
 
     print(f"\n{lidas} lidas · {novas} novas · {inalteradas} já conhecidas")
     if resumo:
@@ -522,7 +539,8 @@ def exportar(args) -> int:
     from pathlib import Path as _P
 
     with Armazem(args.banco) as db:
-        dados = db.snapshot(nao_somaveis=NAO_SOMAVEIS)
+        dados = db.snapshot(nao_somaveis=NAO_SOMAVEIS,
+                            com_anterior=COM_ANTERIOR)
 
     destino = _P(args.saida)
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -606,6 +624,17 @@ def exportar(args) -> int:
         encolheram += [(f"municípios com valor em {c}", antes_v[c], agora_v[c])
                        for c in agora_v
                        if c in antes_v and agora_v[c] < antes_v[c]]
+        # O período anterior (29/12/2026) é dimensão também: um checkout
+        # limpo que ingerisse só o período mais novo apagaria a variação do
+        # cartão em 5.571 páginas sem mexer em nenhuma contagem acima.
+        antes_a = {c: len(a.get("valores", {}))
+                   for c, a in (velho.get("anteriores") or {}).items()}
+        agora_a = {c: len(a["valores"])
+                   for c, a in dados.get("anteriores", {}).items()}
+        encolheram += [(f"municípios com o período anterior de {c}",
+                        antes, agora_a.get(c, 0))
+                       for c, antes in antes_a.items()
+                       if agora_a.get(c, 0) < antes]
     if encolheram and not getattr(args, "permitir_encolher", False):
         raise SystemExit("\n".join([
             "RECUSADO: a cobertura encolheria.",
@@ -645,6 +674,10 @@ def exportar(args) -> int:
         x.pop("geradoEm", None)
         x["indicadores"] = [{k: v for k, v in i.items() if k != "coletadoEm"}
                             for i in x.get("indicadores", [])]
+        # O período anterior (29/12/2026) tem carimbo próprio, refeito a cada
+        # checkout limpo do CI como os outros.
+        x["anteriores"] = {c: {k: v for k, v in a.items() if k != "coletadoEm"}
+                           for c, a in (x.get("anteriores") or {}).items()}
         return x
 
     if velho is not None and _sem_carimbos(velho) == _sem_carimbos(dados):

@@ -1,4 +1,4 @@
-import { br, escala } from "../../../lib/dados";
+import { br, escala, fraseVariacaoPib, fraseVariacaoPopulacao } from "../../../lib/dados";
 import { ROTULO_FAIXA } from "../../../lib/fiscal";
 import Termo from "../../componentes/termo";
 import type { Contexto } from "./contexto";
@@ -8,7 +8,7 @@ import type { Contexto } from "./contexto";
  * Extraído de `page.tsx` em 15/10/2026 (item 19 da revisão de 11/10/2026): o HTML é o mesmo, byte a byte.
  */
 export default function SecaoCartoes({ c }: { c: Contexto }) {
-  const { pop, estimada, pibReais, perCapita, f, periodoRgf, anoEstimada, anoPib , estilos } = c;
+  const { pop, estimada, pibReais, perCapita, varEstimada, varPib, f, periodoRgf, anoEstimada, anoPib , estilos } = c;
   return (
     <section className={estilos.grade} aria-label="Indicadores">
       <article className={estilos.cartao}>
@@ -29,6 +29,11 @@ export default function SecaoCartoes({ c }: { c: Contexto }) {
                 Estimativa do IBGE para {anoEstimada}: {br(estimada, 0)}
               </p>
             )}
+            {/* A variação compara estimativa com estimativa (a anterior que o
+                IBGE publica), nunca com o Censo: são contas diferentes. */}
+            {varEstimada && (
+              <p className={`${estilos.fonte} tabular`}>{fraseVariacaoPopulacao(varEstimada)}</p>
+            )}
           </>
         ) : (
           <p className={estilos.fonte}>
@@ -39,6 +44,12 @@ export default function SecaoCartoes({ c }: { c: Contexto }) {
               </>
             )}
             O IBGE não publicou a população do Censo 2022 para este município.
+            {varEstimada && (
+              <>
+                <br />
+                {fraseVariacaoPopulacao(varEstimada)}
+              </>
+            )}
           </p>
         )}
       </article>
@@ -54,6 +65,12 @@ export default function SecaoCartoes({ c }: { c: Contexto }) {
               {anoPib}, a preços correntes · IBGE
               <br />
               {escala(pibReais).exato}
+              {varPib && (
+                <>
+                  <br />
+                  {fraseVariacaoPib(varPib)}
+                </>
+              )}
             </>
           ) : (
             <>O IBGE não publicou o PIB de {anoPib} para este município.</>

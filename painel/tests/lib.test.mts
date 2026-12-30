@@ -3260,6 +3260,11 @@ test("a lista de fontes da capa e do rodapé nomeia toda fonte que o site lê", 
   for (const fonte of Object.keys(FONTE_COM_ARTIGO)) {
     assert.ok(FONTES_DO_SITE.includes(fonte), `${fonte} (de /brasil/) falta na lista`);
   }
+  // Nem o SIMEI nem o TSE estão nas duas listas acima, e os dois faltaram aqui
+  // até 30/12/2026.
+  for (const fonte of ["Receita Federal (SIMEI)", "Tribunal Superior Eleitoral (TSE)"]) {
+    assert.ok(FONTES_DO_SITE.includes(fonte), `${fonte} falta na lista`);
+  }
   assert.match(fs.readFileSync("app/layout.tsx", "utf-8"), /órgãos oficiais \(\{FONTES_DO_SITE\}\)/);
 });
 

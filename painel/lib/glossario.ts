@@ -88,6 +88,7 @@ export const GLOSSARIO = {
   comparecimento: {
     termo: "Comparecimento e abstenção",
     curta: "Comparecimento é quantos eleitores aptos foram votar; abstenção, quantos não foram. Os dois somam o eleitorado inteiro.",
+    secao: "eleicoes",
   },
   contribuicoes: {
     termo: "Contribuições (receita)",
@@ -362,6 +363,7 @@ export const GLOSSARIO = {
   "votos-validos": {
     termo: "Votos válidos",
     curta: "Os votos dados a um candidato ou a um partido, sem contar brancos e nulos. É sobre eles que se calcula a maioria para presidente, governador e prefeito.",
+    secao: "eleicoes",
   },
 } as const satisfies Record<string, Verbete>;
 

@@ -25,6 +25,7 @@ import SecaoIdeb from "./secao-ideb";
 import SecaoCenso from "./secao-censo";
 import SecaoCaged from "./secao-caged";
 import SecaoMei from "./secao-mei";
+import SecaoEleicoes from "./secao-eleicoes";
 import SecaoBrasil from "./secao-brasil";
 import SecaoRanking from "./secao-ranking";
 import SecaoInss from "./secao-inss";
@@ -106,6 +107,7 @@ export default async function PaginaAjuda() {
       <SecaoCenso ctx={ctx} />
       <SecaoCaged ctx={ctx} />
       <SecaoMei ctx={ctx} />
+      <SecaoEleicoes ctx={ctx} />
       <SecaoBrasil ctx={ctx} />
       <SecaoRanking ctx={ctx} />
       <SecaoInss ctx={ctx} />

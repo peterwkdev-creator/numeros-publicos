@@ -14,9 +14,11 @@ by the National Treasury through SICONFI — but it arrives **one municipality p
 request**, in 200+ lines of chart-of-accounts per query, with no comparison and
 no reading. In practice nobody looks.
 
-> **Status: the national sweep is complete.** For the third quarter of 2024,
-> all **5,570** municipalities were consulted and **5,544 filed**: 3,245 the
-> four-monthly report and 2,299 the **simplified half-yearly** one (see below).
+> **Status: the national sweep is complete.** For the third four-month period of 2025,
+> the one the site publishes, all **5,570** municipalities were consulted and
+> **5,524 filed**: 3,212 the four-monthly report and 2,312 the **simplified
+> half-yearly** one (see below; measured 30/12/2026). For 2024 the same sweep
+> gave 5,544 filers.
 > Everything below runs against the live API today.
 >
 > **The first and second four-month periods cover only the four-monthly
@@ -152,7 +154,7 @@ login.
 
 ## The numbers, nationally
 
-The complete sweep of 2024's third quarter, all **5,570** municipalities
+The complete sweep of 2024's third four-month period, all **5,570** municipalities
 (measured 11/10/2026):
 
 | | |

@@ -19,8 +19,8 @@ export default function SecaoImplausivel({ ctx }: { ctx: Contexto }) {
       </p>
       <p>
         Os dois casos existem no dado real de 2024. Guaratinga/BA declarou{" "}
-        <strong>371,02%</strong>; Paripueira/AL declarou despesa negativa e,
-        portanto, <strong>−19,35%</strong>. Não descrevem prefeituras em
+        <strong>371,02%</strong> no 3º quadrimestre; Paripueira/AL declarou
+        despesa negativa no 1º e, portanto, <strong>−19,35%</strong>. Não descrevem prefeituras em
         crise: descrevem formulários preenchidos errado.
       </p>
       <p>

@@ -307,11 +307,14 @@ export function jsonLdHtml(dado: unknown): string {
  * INPE que a da capa esquecia: as duas usam esta desde então. Um teste cobra
  * que cada fonte de `FONTES_DA_BASE` e de `FONTE_COM_ARTIGO` (as séries de
  * `/brasil/`) apareça aqui. O INSS não está em nenhuma das duas: ele está nas
- * páginas de estado e em `/inss/`.
+ * páginas de estado e em `/inss/`. A Receita Federal (SIMEI, os MEI) e o TSE
+ * (Eleições 2026) também não, e faltaram aqui até 30/12/2026: o teste os
+ * cobra pelo nome.
  */
 export const FONTES_DO_SITE =
   "IBGE, Tesouro Nacional (SICONFI), Ministério da Saúde (SIOPS), INEP, " +
-  "Ministério do Trabalho (Novo Caged), INSS, Banco Central, Ipea, INPE e " +
+  "Ministério do Trabalho (Novo Caged), INSS, Receita Federal (SIMEI), " +
+  "Banco Central, Ipea, INPE, Tribunal Superior Eleitoral (TSE) e " +
   "Portal da Transparência (CGU)";
 
 /**

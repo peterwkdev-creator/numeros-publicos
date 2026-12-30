@@ -426,6 +426,13 @@ do Portal da Transparência. As séries de `/brasil/` vêm do Banco Central
 (`api.bcb.gov.br`), do IBGE (SIDRA), do Ipea (Ipeadata), do INPE (PRODES) e do
 Ministério da Saúde, cada ponto conferido por uma segunda leitura da fonte.
 
+Os microempreendedores individuais (MEI) vêm das Estatísticas do Simples
+Nacional da Receita Federal (os optantes pelo SIMEI,
+`www8.receita.fazenda.gov.br`). O resultado das Eleições 2026 é o oficial do
+Tribunal Superior Eleitoral (`resultados.tse.jus.br`), e a votação estendida
+até as 19h no 2º turno se confere nos dados abertos do TSE
+(`dadosabertos.tse.jus.br`).
+
 Os números fiscais vêm do SICONFI (`https://apidatalake.tesouro.gov.br`),
 igualmente público e igualmente sem token. **O percentual da receita
 comprometido com pessoal nunca é recalculado aqui**: ele chega calculado e
@@ -462,8 +469,10 @@ description is in Portuguese above; this is the short version.
   SICONFI (`https://apidatalake.tesouro.gov.br`, through
   [painel-fiscal](motores/painel-fiscal/)),
   school results from INEP, INSS open data, the Ministry of Labour's Novo
-  Caged microdata (`ftp.mtps.gov.br`) and parliamentary amendments from the
-  Transparency Portal. The `/brasil/` page groups national series (Central
+  Caged microdata (`ftp.mtps.gov.br`), individual microentrepreneurs (MEI)
+  from the Federal Revenue's Simples Nacional statistics, parliamentary
+  amendments from the Transparency Portal and the 2026 election results from
+  the Superior Electoral Court (TSE). The `/brasil/` page groups national series (Central
   Bank, IBGE, Ipea, INPE, Ministry of Health) in five themes, each with its
   own page.
 - **Checked against the source, not against itself:** the sum of all

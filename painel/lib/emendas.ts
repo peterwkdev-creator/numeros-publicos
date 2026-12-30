@@ -10,11 +10,13 @@
  *
  * ## O que a página diz, e este módulo sustenta
  *
- * - **Só 2025 e o ano corrente na página.** Até 2024, parte do dinheiro de
- *   emendas era paga ao Banco do Brasil, sem o município de destino, e em
- *   2025 isso acaba: barras de 2015 a 2026 mostrariam um salto que é em boa
- *   parte mudança de registro (a espec, armadilha 2). A série inteira vai
- *   para o CSV, com a nota.
+ * - **O texto fala de 2025 e do ano corrente; a série por ano, de 2015 em
+ *   diante, com a ressalva.** Até 2024, parte do dinheiro de emendas era paga
+ *   ao Banco do Brasil, sem o município de destino, e em 2025 isso acaba: nas
+ *   barras, o salto de 2025 é em boa parte mudança de registro (a espec,
+ *   armadilha 2), e a página diz isso no texto, no gráfico e no `aria-label`
+ *   (série na página desde 30/12/2026, recorte do Peter). A série inteira
+ *   segue no CSV, com a nota.
  * - **Ausência não é zero.** Ano sem nenhum pagamento é `null`; zero é a
  *   soma de pagamentos que se anulam.
  * - **Estorno passa com o sinal.** Um ano (ou tipo) em que os estornos

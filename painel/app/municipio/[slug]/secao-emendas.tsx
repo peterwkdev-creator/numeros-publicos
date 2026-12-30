@@ -1,8 +1,11 @@
-import { br, dataCurta, escala, escalaComSinal } from "../../../lib/dados";
+import { br, dataCurta, escala, escalaComSinal, escalaDaTabela } from "../../../lib/dados";
 import { deEstado } from "../../../lib/estado";
-import { mesDeCorte, SEM_PREFEITURA } from "../../../lib/emendas";
+import { mesDeCorte, SEM_PREFEITURA, ULTIMO_ANO_VIA_BB } from "../../../lib/emendas";
+import { numeroDaSerie, subiuDepoisDoBB } from "../../../lib/emendas-anos";
 import { planosEmTexto, type PlanoPix } from "../../../lib/pix";
 import ComposicaoBarras from "../../componentes/composicao-barras";
+import EmendasAnosSvg from "../../componentes/emendas-anos-svg";
+import FonteGrafico from "../../componentes/fonte-grafico";
 import Termo from "../../componentes/termo";
 import type { Contexto } from "./contexto";
 
@@ -11,11 +14,12 @@ import type { Contexto } from "./contexto";
  * Extraído de `page.tsx` em 15/10/2026 (item 19 da revisão de 11/10/2026): o HTML é o mesmo, byte a byte.
  *
  * Emendas parlamentares pagas à prefeitura (Portal da Transparência,
- * 09/10/2026). SÓ o último ano cheio e o corrente: até 2024 parte do
- * dinheiro ia ao Banco do Brasil sem município, e uma série de 2015 a
- * 2026 mostraria em 2025 um salto que é em boa parte mudança de
- * registro (especs/numeros-publicos-emendas.md, armadilha 2). A série
- * inteira vai no download, com a mesma nota.
+ * 09/10/2026). O texto e a divisão por tipo falam do último ano cheio e
+ * do corrente; desde 30/12/2026 a série de 2015 ao ano corrente também
+ * aparece, em barras e tabela (`SerieAnual`), com a ressalva de que até
+ * 2024 parte do dinheiro ia ao Banco do Brasil sem município, e, onde 2025
+ * sobe, o salto é em boa parte mudança de registro (especs/numeros-publicos-emendas.md,
+ * armadilha 2). A série inteira segue no download, com a mesma nota.
  */
 export default function SecaoEmendas({ c }: { c: Contexto }) {
   const { emendas, m, emendasM, emendasPh, posEmendas, anoEstimada , estilos } = c;
@@ -102,6 +106,7 @@ export default function SecaoEmendas({ c }: { c: Contexto }) {
           ) : "."}
         </p>
       )}
+      <SerieAnual c={c} />
       {emendasM.cheio.reais !== null && emendasM.cheio.reais > 0 &&
         emendasM.tipos.length > 0 && (
         <>
@@ -131,13 +136,116 @@ export default function SecaoEmendas({ c }: { c: Contexto }) {
         Como ler: conta o que a União <strong>pagou</strong> à prefeitura e
         aos fundos municipais por{" "}
         <Termo chave="emenda-parlamentar">emendas parlamentares</Termo>,
-        pelo mês do pagamento; a série desde 2015, no download, não se
-        compara com {emendasM.cheio.ano} (
+        pelo mês do pagamento (
         <a href="/ajuda/#emendas">o que fica de fora e por quê</a>).{" "}
         Fonte: {emendas.fonte}, arquivo de {dataCurta(emendas.dataArquivo)}.
       </p>
       <BlocoPix c={c} />
     </section>
+  );
+}
+
+/**
+ * O total pago por ano, de 2015 ao ano corrente: barras e a tabela com os
+ * mesmos valores (Fase B item 5; recorte do Peter em 30/12/2026, "total pago
+ * por ano"). Ano sem pagamento sai "—", nunca 0; o corrente, com o mês de
+ * corte. A ressalva do Banco do Brasil vai no texto, no gráfico e na tabela:
+ * até 2024 parte do dinheiro não tem município, e, onde 2025 sobe, o salto é
+ * em boa parte mudança de registro (a espec das emendas, armadilha 2).
+ */
+function SerieAnual({ c }: { c: Contexto }) {
+  const { emendas, m, emendasM, estilos } = c;
+  if (!emendasM || !emendasM.anos.some((a) => a.reais !== null)) return null;
+  const anos = emendasM.anos;
+  const primeiro = anos[0]!.ano;
+  const ultimo = anos[anos.length - 1]!.ano;
+  const anoParcial = emendasM.parcial?.ano ?? null;
+  const mes = mesDeCorte(emendas.ultimoMes);
+  const tabela = escalaDaTabela(anos.map((a) => a.reais));
+  const temBB = primeiro <= ULTIMO_ANO_VIA_BB && ultimo > ULTIMO_ANO_VIA_BB;
+  // "A subida" só onde o ano seguinte subiu de fato (a mesma conta do
+  // `aria-label` do gráfico).
+  const subiu = subiuDepoisDoBB(anos, ULTIMO_ANO_VIA_BB);
+  return (
+    <>
+      <h3 className={estilos.subtitulo}>
+        Pago por ano, de {primeiro} a {ultimo}
+      </h3>
+      <p>
+        Cada barra é o total pago à prefeitura e aos fundos municipais no
+        ano, em valores da época, sem correção pela inflação
+        {anoParcial !== null && <>; {anoParcial} vai até {mes}</>}.
+        {temBB && (
+          <>
+            {" "}Até {ULTIMO_ANO_VIA_BB}, parte do dinheiro de emendas era
+            paga ao Banco do Brasil, sem o município de destino
+            {subiu ? (
+              <>
+                : a subida de {ULTIMO_ANO_VIA_BB + 1} é, em boa parte,
+                mudança no jeito de registrar, e não só mais dinheiro.
+              </>
+            ) : (
+              <>
+                : os anos até {ULTIMO_ANO_VIA_BB} e os seguintes não se
+                comparam um a um.
+              </>
+            )}
+          </>
+        )}
+      </p>
+      <div className={estilos.grafico}>
+        <EmendasAnosSvg
+          anos={anos} anoParcial={anoParcial} mesParcial={mes}
+          municipio={`${m.nome} (${m.uf})`}
+        />
+        <FonteGrafico
+          fonte={emendas.fonte}
+          periodo={`${primeiro} a ${ultimo}${anoParcial !== null ? ` (${anoParcial} até ${mes})` : ""}, arquivo de ${dataCurta(emendas.dataArquivo)}`}
+        />
+      </div>
+      <div className={`${estilos.rolagem} rola-x`}>
+        <table className={estilos.serie}>
+          <caption className={estilos.legenda}>
+            Emendas parlamentares pagas à prefeitura e aos fundos municipais
+            de {m.nome} ({m.uf}), por ano
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Ano</th>
+              <th scope="col" className={estilos.num}>Pago ({tabela.unidade})</th>
+            </tr>
+          </thead>
+          <tbody>
+            {anos.map((a) => (
+              <tr key={a.ano}>
+                <th scope="row">
+                  {a.ano}
+                  {a.ano === anoParcial && <>, até {mes}</>}
+                </th>
+                {a.reais === null ? (
+                  <td className={`${estilos.num} tabular`}>
+                    —<span className="so-leitor"> nenhum pagamento</span>
+                  </td>
+                ) : (
+                  <td
+                    className={`${estilos.num} tabular`}
+                    title={escalaComSinal(a.reais).exato}
+                  >
+                    {numeroDaSerie(tabela.numero(a.reais), a.reais)}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={estilos.ressalva}>
+        Travessão: nenhum pagamento no ano, que não é o mesmo que zero.
+        {anos.some((a) => a.reais !== null && a.reais < 0) && (
+          <> Valor negativo: no ano, os estornos superaram os pagamentos.</>
+        )}
+      </p>
+    </>
   );
 }
 

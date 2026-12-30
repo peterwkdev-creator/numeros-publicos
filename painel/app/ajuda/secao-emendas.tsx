@@ -32,10 +32,13 @@ export default function SecaoEmendas({ ctx }: { ctx: Contexto }) {
         </li>
       </ul>
       <p>
-        <strong>A página mostra o último ano completo e o ano corrente.</strong>{" "}
+        <strong>O texto fala do último ano completo e do ano corrente; as
+        barras, de 2015 em diante.</strong>{" "}
         Até 2024, parte do dinheiro de emendas era paga ao Banco do Brasil,
-        sem o município de destino; uma série longa mostraria um salto que é,
-        em boa parte, mudança no jeito de registrar. A série desde 2015 está
+        sem o município de destino: na série por ano, os anos até 2024 e os
+        seguintes não se comparam um a um, e, onde 2025 sobe, a subida é, em
+        boa parte, mudança no jeito de registrar, e não só mais dinheiro. Os
+        valores são da época, sem correção pela inflação. A mesma série está
         no download da página, com a mesma ressalva.
       </p>
     </section>

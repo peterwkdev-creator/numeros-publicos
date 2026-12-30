@@ -5,7 +5,7 @@ import { MINIMO_MEDIANA, medianasSaudeCache, rankingCache } from "../../../lib/n
 import { posicaoEntre, posicaoNoEstado } from "../../../lib/posicao";
 import { aberturaDe, escolherFatos, lugarEm, ordenar, type Tema } from "../../../lib/abertura";
 import { compararFuncoes, DESLOCAMENTO_MINIMO, funcoesRecentesDe, INSTALADO_EM, interrupcoes, rclDesmentida, receitaDe, receitaRecenteDe, receitaAnteriorDe, compararReceita, saltoSobreAHistoria, nomeQuadrimestre, fraseBimestre, fraseDozeMeses, saudeDe, serieDePessoal, variacao, atualDeFuncoes, serieFuncoesDe } from "../../../lib/fiscal";
-import { medianaGeral, trajetoriaDe } from "../../../lib/ideb";
+import { medianaGeral, notasDe, trajetoriaDe } from "../../../lib/ideb";
 import { linhasDaUf, medianasCache, medidasDe, taxasCache } from "../../../lib/censo";
 import { cagedAnosDe, cagedDe, nomeCompetencia, POPULACAO_MINIMA_POR_MIL } from "../../../lib/caged";
 import { EMPRESAS, medianaDaColunaCache, PARES_TRABALHO, RENDA_CENSO } from "../../../lib/trabalho";
@@ -424,6 +424,10 @@ function calcularContexto(dados: Dados, m: Municipio) {
   // erro do Tesouro Selic: grandezas distintas na mesma régua.
   const iniciais = trajetoriaDe(ideb, m.codigo);
   const finais = trajetoriaDe(idebFinais, m.codigo);
+  // As notas da Prova Saeb e o rendimento da edição mais recente, com as
+  // medianas da UF (só com MINIMO_MEDIANA municípios com nota, como as outras).
+  const notasIniciais = notasDe(ideb, m.codigo, MINIMO_MEDIANA);
+  const notasFinais = notasDe(idebFinais, m.codigo, MINIMO_MEDIANA);
   // As medianas do conjunto, para situar este município. Calculadas do
   // snapshot: escritas à mão, elas viram mentira na primeira mudança de
   // universo -- e foi exatamente o que a expansão nacional revelou.
@@ -446,7 +450,7 @@ function calcularContexto(dados: Dados, m: Municipio) {
     .slice(0, 5);
 
   return {
-    snapshot, fiscal, ideb, caged, cagedAnos, emendas, m, atualizado, uf, fatos, abertura, regiao, pelaRegiao, vizinhos, tabelaRegiao, medidas, medianas, serieFuncoes, taxasPais, medidasTrabalho, medianasTrabalho, taxasTrabalho, renda, medianaRenda, salario, medianaSalario, comUf, medianasUf, medianasTrabalhoUf, medianaRendaUf, medianaSalarioUf, legendaMedianas, anoEmpresas, temCensoTrabalho, temEmpresas, cagedM, cagedAnosM, simei, simeiM, simeiPos, simeiTaxaPais, emendasM, pix, pixM, pop, estimada, pibReais, perCapita, varEstimada, varPib, emendasPh, posEmendas, posPop, posPerCapita, naoEntregaramNoEstado, consultadosNoEstado, f, instaladoEm, receitaContraRcl, saltoRcl, posicao, quadrimestre, periodoRgf, aberturaRgf, serie, usaveis, condenado, delta, finalCondenado, vazios, semestral, umPeriodo, saude, funcoes, receita, receitaComparada, bimestre, aberturaBimestre, exercicioColetado, atrasado, maior, iniciais, finais, medianaIniciais, medianaFinais, educacao, nacional, comparacao, mudancas,
+    snapshot, fiscal, ideb, caged, cagedAnos, emendas, m, atualizado, uf, fatos, abertura, regiao, pelaRegiao, vizinhos, tabelaRegiao, medidas, medianas, serieFuncoes, taxasPais, medidasTrabalho, medianasTrabalho, taxasTrabalho, renda, medianaRenda, salario, medianaSalario, comUf, medianasUf, medianasTrabalhoUf, medianaRendaUf, medianaSalarioUf, legendaMedianas, anoEmpresas, temCensoTrabalho, temEmpresas, cagedM, cagedAnosM, simei, simeiM, simeiPos, simeiTaxaPais, emendasM, pix, pixM, pop, estimada, pibReais, perCapita, varEstimada, varPib, emendasPh, posEmendas, posPop, posPerCapita, naoEntregaramNoEstado, consultadosNoEstado, f, instaladoEm, receitaContraRcl, saltoRcl, posicao, quadrimestre, periodoRgf, aberturaRgf, serie, usaveis, condenado, delta, finalCondenado, vazios, semestral, umPeriodo, saude, funcoes, receita, receitaComparada, bimestre, aberturaBimestre, exercicioColetado, atrasado, maior, iniciais, finais, notasIniciais, notasFinais, medianaIniciais, medianaFinais, educacao, nacional, comparacao, mudancas,
   };
 }
 

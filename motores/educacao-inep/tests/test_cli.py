@@ -113,6 +113,20 @@ class DePontaAPonta(unittest.TestCase):
         # significa em vez de escondê-la.
         self.assertIn("**", s["legenda"])
 
+    def test_5b_as_notas_sao_da_ultima_edicao_da_serie(self):
+        """As notas acompanham o IDEB que a página mostra: a mesma edição do
+        último ponto da série, nunca uma edição sem IDEB."""
+        saida = Path(self.dir.name) / "ideb.json"
+        self.rodar("exportar", "--saida", str(saida))
+        s = json.loads(saida.read_text(encoding="utf-8"))
+        self.assertEqual(s["colunasNotas"],
+                         ["edicao", "portugues", "matematica", "rendimento"])
+        self.assertTrue(s["notas"], "nenhuma nota exportada")
+        for cod, (ed, port, mat, rend) in s["notas"].items():
+            self.assertEqual(ed, s["serie"][cod][-1][0], cod)
+            self.assertTrue(all(isinstance(v, (int, float))
+                                for v in (port, mat, rend)), cod)
+
     def test_6_a_coleta_fica_registrada(self):
         con = sqlite3.connect(self.banco)
         con.row_factory = sqlite3.Row

@@ -57,6 +57,12 @@ export type SnapshotIdeb = {
   /** `{ "2105302": ["Imperatriz", "MA"] }` */
   municipios: Record<string, [nome: string, uf: string]>;
   serie: Record<string, PontoIdeb[]>;
+  /**
+   * As partes do IDEB na última edição da série de cada município:
+   * `[índice da edição, português, matemática, rendimento]` (notas da Prova
+   * Saeb e indicador de rendimento, de 0 a 1). Ausente se faltar uma delas.
+   */
+  notas: Record<string, [indice: number, portugues: number, matematica: number, rendimento: number]>;
   /** Ressalvas da fonte por edição: `{ "2300150": [[5, "**"]] }`. */
   ressalvas: Record<string, [indice: number, marca: string][]>;
   /** O que cada marca significa, nas palavras do INEP. */
@@ -201,5 +207,71 @@ export function medianaUltimaEdicao(
     mediana,
     edicao: s.edicoes[ultimoIndice] ?? 0,
     base: valores.length,
+  };
+}
+
+export type ParteIdeb = { portugues: number; matematica: number; rendimento: number };
+
+export type NotasIdeb = ParteIdeb & {
+  edicao: number;
+  /**
+   * As medianas da UF na mesma edição, cada uma por si. `null` quando a
+   * edição não é a última do snapshot (o arquivo só guarda a última edição
+   * de cada município: a mediana de uma edição anterior sairia só dos que
+   * pararam nela) ou quando a UF tem menos de `minimo` municípios com nota.
+   */
+  uf: (ParteIdeb & { base: number }) | null;
+};
+
+function medianaDe(valores: number[]): number {
+  const v = [...valores].sort((a, b) => a - b);
+  const meio = Math.floor(v.length / 2);
+  return v.length % 2 === 0 ? ((v[meio - 1] ?? 0) + (v[meio] ?? 0)) / 2 : v[meio] ?? 0;
+}
+
+const medianasNotasCache = new WeakMap<SnapshotIdeb, Map<string, ParteIdeb & { base: number }>>();
+
+/** As medianas das três partes por UF, na última edição, uma vez por snapshot. */
+function medianasNotasPorUf(s: SnapshotIdeb): Map<string, ParteIdeb & { base: number }> {
+  const pronto = medianasNotasCache.get(s);
+  if (pronto) return pronto;
+  const ultimoIndice = s.edicoes.length - 1;
+  const porUf = new Map<string, ParteIdeb[]>();
+  for (const [codigo, [i, portugues, matematica, rendimento]] of Object.entries(s.notas ?? {})) {
+    const uf = s.municipios[codigo]?.[1];
+    if (i !== ultimoIndice || !uf) continue;
+    const lista = porUf.get(uf) ?? [];
+    lista.push({ portugues, matematica, rendimento });
+    porUf.set(uf, lista);
+  }
+  const medianas = new Map<string, ParteIdeb & { base: number }>();
+  for (const [uf, lista] of porUf) {
+    medianas.set(uf, {
+      portugues: medianaDe(lista.map((x) => x.portugues)),
+      matematica: medianaDe(lista.map((x) => x.matematica)),
+      rendimento: medianaDe(lista.map((x) => x.rendimento)),
+      base: lista.length,
+    });
+  }
+  medianasNotasCache.set(s, medianas);
+  return medianas;
+}
+
+/**
+ * As notas de português e de matemática e o rendimento da edição mais
+ * recente do município, com as medianas da UF. `null` sem notas no snapshot.
+ */
+export function notasDe(s: SnapshotIdeb, codigo: number, minimo: number): NotasIdeb | null {
+  const bruta = s.notas?.[String(codigo)];
+  const uf = s.municipios[String(codigo)]?.[1];
+  if (!bruta || !uf) return null;
+  const [i, portugues, matematica, rendimento] = bruta;
+  const daUf = i === s.edicoes.length - 1 ? medianasNotasPorUf(s).get(uf) ?? null : null;
+  return {
+    edicao: s.edicoes[i] ?? 0,
+    portugues,
+    matematica,
+    rendimento,
+    uf: daUf && daUf.base >= minimo ? daUf : null,
   };
 }

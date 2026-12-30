@@ -212,8 +212,10 @@ def cmd_exportar(args, *_) -> int:
         serie: dict[str, list] = {}
         nomes: dict[str, list] = {}
         ressalvas: dict[str, list] = {}
+        notas: dict[str, list] = {}
         for r in con.execute(
             "SELECT codigo_ibge, uf, nome, edicao, observado, projecao,"
+            "       nota_portugues, nota_matematica, indicador_rendimento,"
             "       marca_portugues, marca_matematica"
             "  FROM ideb WHERE etapa=? AND rede=?"
             " ORDER BY codigo_ibge, edicao", (args.etapa, args.rede)):
@@ -224,6 +226,16 @@ def cmd_exportar(args, *_) -> int:
             if r["observado"] is not None:
                 serie.setdefault(chave, []).append(
                     [indice[r["edicao"]], r["observado"], r["projecao"]])
+                # As notas do Saeb e o rendimento que compõem o IDEB, só da
+                # edição mais recente com IDEB (a ordem por edição faz a
+                # última sobrescrever): a página as mostra ao lado do índice
+                # daquela edição, e a série inteira dobraria o arquivo.
+                componentes = (r["nota_portugues"], r["nota_matematica"],
+                               r["indicador_rendimento"])
+                if all(v is not None for v in componentes):
+                    notas[chave] = [indice[r["edicao"]], *componentes]
+                else:
+                    notas.pop(chave, None)
             marca = r["marca_portugues"] or r["marca_matematica"]
             if marca:
                 ressalvas.setdefault(chave, []).append(
@@ -252,6 +264,11 @@ def cmd_exportar(args, *_) -> int:
         "colunasSerie": ["edicao", "observado", "projecao"],
         "municipios": nomes,
         "serie": serie,
+        # `[edição, português, matemática, rendimento]`: notas da Prova Saeb
+        # (escala do Saeb) e indicador de rendimento (0 a 1), da última
+        # edição da série do município; ausente se faltar um dos três.
+        "colunasNotas": ["edicao", "portugues", "matematica", "rendimento"],
+        "notas": notas,
         "ressalvas": ressalvas,
         "legenda": MARCAS,
         "cobertura": {

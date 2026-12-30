@@ -1,10 +1,44 @@
 import Link from "next/link";
 import { br, dataCurta } from "../../../lib/dados";
-import { contarMetas, periodoEdicoes } from "../../../lib/ideb";
+import { contarMetas, periodoEdicoes, type NotasIdeb, type Trajetoria } from "../../../lib/ideb";
+import { deEstado } from "../../../lib/estado";
 import IdebSvg from "../../componentes/ideb-svg";
 import Termo from "../../componentes/termo";
 import type { Contexto } from "./contexto";
 import FonteGrafico from "../../componentes/fonte-grafico";
+
+/**
+ * As duas partes do IDEB (a nota da Prova Saeb e o indicador de rendimento)
+ * na edição mais recente do município, ao lado das medianas da UF. Só lê o
+ * dado, sem adjetivo: a prova de português e a de matemática têm escalas
+ * próprias, e por isso cada nota se põe ao lado da mediana da mesma parte.
+ * Sem mediana (edição que não é a última do conjunto, ou UF com poucos
+ * municípios com nota), sai só a primeira parte.
+ */
+function FraseNotas({ notas, trajetoria, uf }: { notas: NotasIdeb | null; trajetoria: Trajetoria; uf: string }) {
+  if (!notas) return null;
+  const ressalva = trajetoria.pontos.find((p) => p.edicao === notas.edicao)?.ressalva;
+  return (
+    <p>
+      Em {notas.edicao}, as notas da Prova Saeb foram{" "}
+      <strong>{br(notas.portugues, 2)}</strong> em português e{" "}
+      <strong>{br(notas.matematica, 2)}</strong> em matemática
+      {/* A marca do INEP é da média do Saeb, não do rendimento: fica junto das notas. */}
+      {ressalva ? " (com ressalva do INEP)" : ""}, e o indicador de
+      rendimento, <strong>{br(notas.rendimento, 2)}</strong>
+      {notas.uf ? (
+        <>
+          ; as medianas dos {br(notas.uf.base)} municípios {deEstado(uf)} com
+          nota foram {br(notas.uf.portugues, 2)} em português,{" "}
+          {br(notas.uf.matematica, 2)} em matemática e{" "}
+          {br(notas.uf.rendimento, 2)} de rendimento.
+        </>
+      ) : (
+        "."
+      )}
+    </p>
+  );
+}
 
 /**
  * Educação: o IDEB das duas etapas ao lado da fatia do orçamento; sem IDEB da rede municipal, a seção diz por quê.
@@ -23,7 +57,7 @@ import FonteGrafico from "../../componentes/fonte-grafico";
  * caso específico.
  */
 export default function SecaoEducacao({ c }: { c: Contexto }) {
-  const { snapshot, ideb, m, aberturaBimestre, iniciais, finais, medianaIniciais, medianaFinais, educacao , estilos } = c;
+  const { snapshot, ideb, m, aberturaBimestre, iniciais, finais, notasIniciais, notasFinais, medianaIniciais, medianaFinais, educacao , estilos } = c;
   if (!iniciais) {
     return (
       <section className={estilos.texto} id="educacao">
@@ -108,6 +142,7 @@ export default function SecaoEducacao({ c }: { c: Contexto }) {
           </>
         )}
       </p>
+      <FraseNotas notas={notasIniciais} trajetoria={iniciais} uf={m.uf} />
 
       <div className={`${estilos.rolagem} rola-x`}>
         <table className={estilos.serie}>
@@ -183,6 +218,7 @@ export default function SecaoEducacao({ c }: { c: Contexto }) {
               </>
             )}
           </p>
+          <FraseNotas notas={notasFinais} trajetoria={finais} uf={m.uf} />
 
           {/* Gráfico SEPARADO, e não uma segunda linha no gráfico de cima.
               As duas etapas têm provas e escalas próprias, e as

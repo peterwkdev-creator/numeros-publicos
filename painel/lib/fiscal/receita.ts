@@ -213,3 +213,90 @@ function montarReceita(
     implausivelPor,
   };
 }
+
+/**
+ * A composição do exercício **imediatamente anterior** ao `exercicio`, se a
+ * coleta o tem para este município. Sem recuar mais: a comparação da página
+ * é de um ano para o seguinte, e um "2025 contra 2022" com o rótulo de ano
+ * anterior seria o defeito que `receitaDe` evita.
+ */
+export function receitaAnteriorDe(
+  s: SnapshotFiscal,
+  codigo: number,
+  exercicio: number,
+): ComposicaoReceita | null {
+  const bloco = s.receita;
+  if (!bloco) return null;
+  const ex = bloco.exercicios.find((e) => e.exercicio === exercicio - 1) ?? null;
+  return montarReceita(bloco, codigo, ex);
+}
+
+/** Uma origem nos dois anos. `null` onde o ano não declarou a origem. */
+export type LinhaComparacaoReceita = {
+  nome: string;
+  anterior: number | null;
+  atual: number | null;
+  /** `null` se falta um dos anos. */
+  diferenca: number | null;
+  /** `null` se falta um dos anos ou se o anterior não é positivo. */
+  percentual: number | null;
+};
+
+export type ComparacaoReceita = {
+  anoAnterior: number;
+  anoAtual: number;
+  periodo: number;
+  total: LinhaComparacaoReceita;
+  /** Na ordem da composição do ano atual; as que só o anterior tem, no fim. */
+  linhas: LinhaComparacaoReceita[];
+};
+
+function linhaComparada(
+  nome: string,
+  anterior: number | null,
+  atual: number | null,
+): LinhaComparacaoReceita {
+  const diferenca = anterior === null || atual === null ? null : atual - anterior;
+  const percentual =
+    diferenca === null || anterior === null || anterior <= 0
+      ? null
+      : (diferenca / anterior) * 100;
+  return { nome, anterior, atual, diferenca, percentual };
+}
+
+/**
+ * A receita de um ano contra a do anterior, origem por origem.
+ *
+ * Só compara duas declarações **plausíveis** e de anos seguidos: com uma
+ * delas incompleta (sem transferência, ou com origem negativa maior que o
+ * total), a variação mediria o erro de lançamento, não a receita. Os dois
+ * anos são do mesmo bimestre (o `periodo` é do bloco) e a preços correntes:
+ * quem imprime diz que a inflação não foi descontada.
+ */
+export function compararReceita(
+  atual: ComposicaoReceita | null,
+  anterior: ComposicaoReceita | null,
+): ComparacaoReceita | null {
+  if (!atual || !anterior) return null;
+  if (!atual.plausivel || !anterior.plausivel) return null;
+  if (anterior.exercicio !== atual.exercicio - 1) return null;
+  if (!(atual.total !== null && atual.total > 0)) return null;
+  if (!(anterior.total !== null && anterior.total > 0)) return null;
+  const valorAnterior = new Map(anterior.fatias.map((f) => [f.nome, f.valor]));
+  const nomesAtuais = new Set(atual.fatias.map((f) => f.nome));
+  const linhas = [
+    ...atual.fatias.map((f) =>
+      linhaComparada(f.nome, valorAnterior.get(f.nome) ?? null, f.valor),
+    ),
+    ...anterior.fatias
+      .filter((f) => !nomesAtuais.has(f.nome))
+      .map((f) => linhaComparada(f.nome, f.valor, null)),
+  ];
+  return {
+    anoAnterior: anterior.exercicio,
+    anoAtual: atual.exercicio,
+    periodo: atual.periodo,
+    total: linhaComparada("Receita corrente", anterior.total, atual.total),
+    linhas,
+  };
+}
